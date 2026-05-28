@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { validateGooglePlaySubscription } from '@/lib/google-play/validator'
 import { GOOGLE_PLAY_PACKAGE_NAME } from '@/lib/google-play/subscription-config'
+import { timingSafeEqualStr } from '@/lib/crypto-utils'
 
 /**
  * Reconcile Google Play subscriptions against the platform.
@@ -24,7 +25,7 @@ export async function POST(request: NextRequest) {
         if (!cronSecret) {
             return NextResponse.json({ error: 'Server misconfigured' }, { status: 500 })
         }
-        if (authHeader !== `Bearer ${cronSecret}`) {
+        if (!timingSafeEqualStr(authHeader || '', `Bearer ${cronSecret}`)) {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
         }
 

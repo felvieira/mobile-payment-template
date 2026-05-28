@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
+import { timingSafeEqualStr } from '@/lib/crypto-utils'
 
 /**
  * Webhook endpoint for Abacate Pay PIX payment confirmations.
@@ -13,15 +14,19 @@ import { prisma } from '@/lib/db'
  */
 export async function POST(request: NextRequest) {
     try {
-        // Optional: validate webhook secret from query param
+        // Validate webhook secret from query param.
         const webhookSecret = process.env.ABACATE_PAY_WEBHOOK_SECRET
         if (webhookSecret) {
             const url = new URL(request.url)
             const querySecret = url.searchParams.get('webhookSecret')
-            if (querySecret !== webhookSecret) {
+            if (!timingSafeEqualStr(querySecret || '', webhookSecret)) {
                 console.warn('[PIX Webhook] Invalid webhook secret')
                 return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
             }
+        } else if (process.env.NODE_ENV === 'production') {
+            // Never process unauthenticated webhooks in production.
+            console.error('[PIX Webhook] ABACATE_PAY_WEBHOOK_SECRET not configured — refusing to process')
+            return NextResponse.json({ error: 'webhook secret not configured' }, { status: 401 })
         }
 
         const body = await request.json()

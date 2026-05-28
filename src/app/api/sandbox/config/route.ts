@@ -1,6 +1,18 @@
 import { NextResponse } from 'next/server'
+import { auth } from '@/lib/auth'
+import { isAdmin } from '@/lib/auth/admin'
 
 export async function GET() {
+  // In production this endpoint leaks provider configuration, so it is
+  // restricted to admins; everyone else gets a 404. In dev it stays open
+  // since it is a sandbox helper.
+  if (process.env.NODE_ENV === 'production') {
+    const session = await auth()
+    if (!isAdmin(session?.user?.email)) {
+      return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    }
+  }
+
   return NextResponse.json({
     mercadopago: {
       configured: !!(

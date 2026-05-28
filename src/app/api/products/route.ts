@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
+import { auth } from '@/lib/auth'
+import { isAdmin } from '@/lib/auth/admin'
 
 // GET /api/products - Lista produtos
 export async function GET(request: NextRequest) {
@@ -22,6 +24,14 @@ export async function GET(request: NextRequest) {
 // POST /api/products - Cria produto
 export async function POST(request: NextRequest) {
   try {
+    const session = await auth()
+    if (!session?.user?.email) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+    if (!isAdmin(session.user.email)) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
+
     const body = await request.json()
     const { name, description, price, currency, imageUrl, active, metadata } = body
 

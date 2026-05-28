@@ -1,18 +1,26 @@
 import { NextResponse } from 'next/server'
-import { prisma } from '@/lib/db'
 import { stripe } from '@/lib/stripe'
+import { auth } from '@/lib/auth'
 import { z } from 'zod'
 
 const createSubscriptionSchema = z.object({
   priceId: z.string(),
-  customerEmail: z.string().email(),
   customerName: z.string().optional(),
 })
 
 export async function POST(request: Request) {
   try {
+    const session = await auth()
+    if (!session?.user?.email) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
     const body = await request.json()
-    const { priceId, customerEmail, customerName } = createSubscriptionSchema.parse(body)
+    const { priceId, customerName } = createSubscriptionSchema.parse(body)
+
+    // Always derive the customer email from the authenticated session,
+    // never trust the request body.
+    const customerEmail = session.user.email
 
     // Create or get customer
     const customers = await stripe.customers.list({

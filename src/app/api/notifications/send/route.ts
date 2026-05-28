@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { sendPush } from '@/lib/notifications/push'
+import { timingSafeEqualStr } from '@/lib/crypto-utils'
 
 const Schema = z.object({
   deviceToken: z.string().min(1),
@@ -10,8 +11,12 @@ const Schema = z.object({
 })
 
 export async function POST(req: NextRequest) {
+  const adminToken = process.env.NOTIFICATIONS_ADMIN_TOKEN
+  if (!adminToken) {
+    return NextResponse.json({ error: 'server misconfigured' }, { status: 500 })
+  }
   const auth = req.headers.get('authorization')
-  if (auth !== `Bearer ${process.env.NOTIFICATIONS_ADMIN_TOKEN}`) {
+  if (!timingSafeEqualStr(auth || '', `Bearer ${adminToken}`)) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
   }
   const parsed = Schema.safeParse(await req.json())

@@ -7,17 +7,23 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json()
 
-    // Validate signature if secret is configured
+    // Validate signature before processing anything.
     const webhookSecret = process.env.MERCADOPAGO_WEBHOOK_SECRET
     if (webhookSecret) {
       const xSignature = req.headers.get('x-signature') || ''
       const xRequestId = req.headers.get('x-request-id') || ''
       const dataId = body.data?.id ? String(body.data.id) : ''
 
-      if (xSignature && !validateMPWebhookSignature(xSignature, xRequestId, dataId, webhookSecret)) {
-        console.warn('[MP Webhook] Invalid signature')
-        // Log but don't reject — MP may resend with different format
+      if (!validateMPWebhookSignature(xSignature, xRequestId, dataId, webhookSecret)) {
+        console.warn('[MP Webhook] Invalid signature — rejecting')
+        return NextResponse.json({ error: 'invalid signature' }, { status: 401 })
       }
+    } else if (process.env.NODE_ENV === 'production') {
+      // Never process unauthenticated webhooks in production.
+      console.error('[MP Webhook] MERCADOPAGO_WEBHOOK_SECRET not configured — refusing to process')
+      return NextResponse.json({ error: 'webhook secret not configured' }, { status: 401 })
+    } else {
+      console.warn('[MP Webhook] No secret configured — skipping signature validation (dev only)')
     }
 
     // Handle payment notifications (covers card, PIX, boleto — all use type=payment)

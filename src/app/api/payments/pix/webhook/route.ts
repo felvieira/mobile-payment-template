@@ -1,15 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { validateWebhookSignature } from '@/lib/abacatepay'
+import { timingSafeEqualStr } from '@/lib/crypto-utils'
 
 export async function POST(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url)
     const webhookSecret = searchParams.get('webhookSecret')
 
-    // Valida secret da query
+    // Valida secret da query (time-safe)
     const expectedSecret = process.env.ABACATEPAY_WEBHOOK_SECRET
-    if (!expectedSecret || webhookSecret !== expectedSecret) {
+    if (!expectedSecret || !timingSafeEqualStr(webhookSecret || '', expectedSecret)) {
       console.error('Webhook secret inválido')
       return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
     }
@@ -17,14 +18,16 @@ export async function POST(request: NextRequest) {
     const rawBody = await request.text()
     const body = JSON.parse(rawBody)
 
-    // Valida assinatura HMAC (se presente)
+    // Valida assinatura HMAC — obrigatória quando o secret está configurado.
     const signature = request.headers.get('X-Webhook-Signature')
-    if (signature) {
-      const isValid = validateWebhookSignature(rawBody, signature, expectedSecret)
-      if (!isValid) {
-        console.error('Assinatura HMAC inválida')
-        return NextResponse.json({ error: 'Assinatura inválida' }, { status: 401 })
-      }
+    if (!signature) {
+      console.error('Assinatura HMAC ausente')
+      return NextResponse.json({ error: 'Assinatura ausente' }, { status: 401 })
+    }
+    const isValid = validateWebhookSignature(rawBody, signature, expectedSecret)
+    if (!isValid) {
+      console.error('Assinatura HMAC inválida')
+      return NextResponse.json({ error: 'Assinatura inválida' }, { status: 401 })
     }
 
     console.log('Abacate Pay webhook:', body)

@@ -4,9 +4,9 @@ import { simulatePixPayment } from '@/lib/abacatepay'
 // POST /api/payments/pix/simulate - Simula pagamento PIX (apenas dev)
 export async function POST(request: NextRequest) {
   try {
-    // Verifica ambiente
-    const env = process.env.NEXT_PUBLIC_ABACATEPAY_ENV
-    if (env !== 'dev') {
+    // Server-side gate: never allow simulation in production, and only when the
+    // server-side abacate env is explicitly 'dev'. Never trust NEXT_PUBLIC_* here.
+    if (process.env.NODE_ENV === 'production' || process.env.ABACATE_PAY_ENV !== 'dev') {
       return NextResponse.json(
         { error: 'Simulação disponível apenas em ambiente de desenvolvimento' },
         { status: 403 }

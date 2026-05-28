@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
+import { auth } from '@/lib/auth'
+import { isAdmin } from '@/lib/auth/admin'
 
 // GET /api/orders/[id]
 export async function GET(
@@ -7,6 +9,11 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const session = await auth()
+    if (!session?.user?.email) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
     const { id } = await params
     const order = await prisma.order.findUnique({
       where: { id },
@@ -18,6 +25,10 @@ export async function GET(
 
     if (!order) {
       return NextResponse.json({ error: 'Pedido não encontrado' }, { status: 404 })
+    }
+
+    if (order.customerEmail !== session.user.email && !isAdmin(session.user.email)) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
     return NextResponse.json(order)
@@ -33,7 +44,22 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const session = await auth()
+    if (!session?.user?.email) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
+    // Deletion is restricted to admins.
+    if (!isAdmin(session.user.email)) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
+
     const { id } = await params
+
+    const order = await prisma.order.findUnique({ where: { id } })
+    if (!order) {
+      return NextResponse.json({ error: 'Pedido não encontrado' }, { status: 404 })
+    }
 
     // Delete related transactions first
     await prisma.transaction.deleteMany({

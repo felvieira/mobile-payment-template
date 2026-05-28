@@ -4,8 +4,9 @@ const ABACATEPAY_API_URL = 'https://api.abacatepay.com/v1'
 
 // POST /api/payments/abacatepay/simulate - Simula pagamento PIX (apenas em dev)
 export async function POST(request: NextRequest) {
-  // Only allow in development
-  if (process.env.NEXT_PUBLIC_ABACATEPAY_ENV !== 'dev') {
+  // Server-side gate: never allow simulation in production, and only when the
+  // server-side abacate env is explicitly 'dev'. Never trust NEXT_PUBLIC_* here.
+  if (process.env.NODE_ENV === 'production' || process.env.ABACATE_PAY_ENV !== 'dev') {
     return NextResponse.json(
       { error: 'Simulação só disponível em ambiente de desenvolvimento' },
       { status: 403 }

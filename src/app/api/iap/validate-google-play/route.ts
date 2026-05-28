@@ -74,8 +74,18 @@ export async function POST(request: NextRequest) {
             error: result.error,
         })
 
-        // If validation failed and credentials are configured, reject the purchase
-        if (!result.isValid && !result.error?.includes('not configured')) {
+        // Credentials missing → we cannot verify the purchase. Never grant paid
+        // access on an unverified token: fail closed with 503.
+        if (!result.isValid && result.error?.includes('not configured')) {
+            console.error('[IAP Server] Google Play credentials not configured — refusing to activate')
+            return NextResponse.json(
+                { error: 'IAP validation not available — Google Play credentials not configured' },
+                { status: 503, headers: corsHeaders }
+            )
+        }
+
+        // Any other validation failure → reject the purchase.
+        if (!result.isValid) {
             console.log('[IAP Server] Purchase validation failed')
             return NextResponse.json(
                 { error: 'Invalid purchase', details: result.error },
@@ -83,19 +93,10 @@ export async function POST(request: NextRequest) {
             )
         }
 
-        // Use validated data if available, otherwise fallback to client data
+        // From here on the purchase is verified against Google Play.
         const now = new Date()
-        let currentPeriodEnd: Date
-        let cancelAtPeriodEnd: boolean
-
-        if (result.isValid) {
-            currentPeriodEnd = result.expiryDate
-            cancelAtPeriodEnd = !result.autoRenewing
-        } else {
-            console.warn('[IAP Server] Using client-provided data (Google Play validation not available)')
-            currentPeriodEnd = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000)
-            cancelAtPeriodEnd = typeof autoRenewing === 'boolean' ? !autoRenewing : false
-        }
+        const currentPeriodEnd: Date = result.expiryDate
+        const cancelAtPeriodEnd: boolean = !result.autoRenewing
 
         const user = await prisma.user.findFirst({
             where: { OR: [{ id: userId }, { email: userId }] },

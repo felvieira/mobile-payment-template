@@ -90,8 +90,6 @@ export async function validateGooglePlaySubscription(
                 // Fix double-escaped newlines: \\n → \n
                 cleanCredentials = cleanCredentials.replace(/\\\\n/g, '\\n');
 
-                console.log('[Google Play] Cleaned credentials first 80 chars:', cleanCredentials.substring(0, 80));
-
                 parsedCredentials = JSON.parse(cleanCredentials);
             } else {
                 parsedCredentials = cleanCredentials;
@@ -103,9 +101,12 @@ export async function validateGooglePlaySubscription(
             }
         } catch (parseError) {
             console.error('[Google Play] Failed to parse service account JSON:', parseError instanceof Error ? parseError.message : parseError);
-            console.error('[Google Play] Credentials length:', credentials.length);
-            console.error('[Google Play] First 5 char codes:', Array.from(credentials.substring(0, 5)).map(c => c.charCodeAt(0)));
-            console.error('[Google Play] Credentials first 100 chars:', credentials.substring(0, 100));
+            console.error('[Google Play] Credential diagnostics:', {
+                length: credentials.length,
+                hasBraces: credentials.includes('{') && credentials.includes('}'),
+                hasClientEmail: credentials.includes('client_email'),
+                hasPrivateKey: credentials.includes('private_key'),
+            });
             return {
                 isValid: false,
                 expiryDate: new Date(),
