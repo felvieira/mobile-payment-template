@@ -1,4 +1,109 @@
 import { GoogleAuth } from 'google-auth-library';
+import { GooglePlayValidationResult } from '@/types';
+
+const GOOGLE_PLAY_API_BASE = 'https://androidpublisher.googleapis.com/androidpublisher/v3';
+
+/**
+ * Parse the GOOGLE_PLAY_SERVICE_ACCOUNT_JSON env var with robust handling for
+ * Docker/VPS env vars (BOM, wrapping quotes, escaped quotes/newlines) and
+ * return an authenticated Google access token.
+ *
+ * Throws when credentials are missing/invalid or the token cannot be obtained.
+ */
+async function getGoogleAccessToken(): Promise<string> {
+    const credentials = process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON;
+    if (!credentials) {
+        throw new Error('Service account not configured');
+    }
+
+    // Parse service account JSON with robust handling for Docker/VPS env vars
+    let parsedCredentials: { client_email?: string; private_key?: string };
+    try {
+        let cleanCredentials: unknown = credentials.trim();
+
+        // Remove BOM and invisible characters
+        cleanCredentials = (cleanCredentials as string).replace(/^﻿/, '');
+
+        // Remove wrapping single quotes (e.g. GOOGLE_PLAY_SERVICE_ACCOUNT_JSON='{"type":...}')
+        if ((cleanCredentials as string).startsWith("'") && (cleanCredentials as string).endsWith("'")) {
+            cleanCredentials = (cleanCredentials as string).slice(1, -1);
+        }
+
+        // Remove wrapping double quotes with escaped internals
+        if ((cleanCredentials as string).startsWith('"') && (cleanCredentials as string).endsWith('"')) {
+            try {
+                cleanCredentials = JSON.parse(cleanCredentials as string);
+            } catch {
+                cleanCredentials = (cleanCredentials as string).slice(1, -1);
+            }
+        }
+
+        if (typeof cleanCredentials === 'string') {
+            // Replace literal \\n with actual \n (some env parsers double-escape)
+            let str = cleanCredentials.replace(/\\\\n/g, '\\n');
+
+            // Extract JSON object between first { and last }
+            const jsonStart = str.indexOf('{');
+            const jsonEnd = str.lastIndexOf('}');
+            if (jsonStart >= 0 && jsonEnd > jsonStart) {
+                if (jsonStart > 0) {
+                    console.warn('[Google Play] Trimming prefix of', jsonStart, 'chars');
+                }
+                str = str.substring(jsonStart, jsonEnd + 1);
+            }
+
+            // Unescape Docker/shell escaped quotes: \" → "
+            str = str.replace(/\\"/g, '"');
+            // Unescape escaped single quotes: \' → '
+            str = str.replace(/\\'/g, "'");
+            // Fix double-escaped newlines: \\n → \n
+            str = str.replace(/\\\\n/g, '\\n');
+
+            parsedCredentials = JSON.parse(str);
+        } else {
+            parsedCredentials = cleanCredentials as { client_email?: string; private_key?: string };
+        }
+
+        // Validate minimum required fields
+        if (!parsedCredentials?.client_email || !parsedCredentials?.private_key) {
+            throw new Error('Missing required fields: client_email or private_key');
+        }
+    } catch (parseError) {
+        console.error('[Google Play] Failed to parse service account JSON:', parseError instanceof Error ? parseError.message : parseError);
+        console.error('[Google Play] Credential diagnostics:', {
+            length: credentials.length,
+            hasBraces: credentials.includes('{') && credentials.includes('}'),
+            hasClientEmail: credentials.includes('client_email'),
+            hasPrivateKey: credentials.includes('private_key'),
+        });
+        throw new Error('Service account credentials not configured');
+    }
+
+    // Initialize Google Auth
+    const auth = new GoogleAuth({
+        credentials: parsedCredentials,
+        scopes: ['https://www.googleapis.com/auth/androidpublisher'],
+    });
+
+    const client = await auth.getClient();
+    const accessToken = await client.getAccessToken();
+
+    if (!accessToken.token) {
+        throw new Error('Failed to get access token');
+    }
+
+    return accessToken.token;
+}
+
+/**
+ * Check if Google Play integration is configured
+ */
+export function isGooglePlayConfigured(): boolean {
+    return !!(
+        process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON &&
+        process.env.GOOGLE_PLAY_PACKAGE_NAME
+    );
+}
 
 interface GooglePlaySubscription {
     kind: string;
@@ -33,109 +138,14 @@ export async function validateGooglePlaySubscription(
     purchaseToken: string
 ): Promise<ValidatedSubscription> {
     try {
-        // Check if credentials are configured
-        const credentials = process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON;
-        if (!credentials) {
-            console.warn('[Google Play] Service account credentials not configured');
-            return {
-                isValid: false,
-                expiryDate: new Date(),
-                autoRenewing: false,
-                paymentState: 'unknown',
-                orderId: '',
-                error: 'Service account not configured'
-            };
-        }
-
-        // Parse service account JSON with robust handling for Docker/VPS env vars
-        let parsedCredentials;
-        try {
-            let cleanCredentials = credentials.trim();
-
-            // Remove BOM and invisible characters
-            cleanCredentials = cleanCredentials.replace(/^﻿/, '');
-
-            // Remove wrapping single quotes (e.g. GOOGLE_PLAY_SERVICE_ACCOUNT_JSON='{"type":...}')
-            if (cleanCredentials.startsWith("'") && cleanCredentials.endsWith("'")) {
-                cleanCredentials = cleanCredentials.slice(1, -1);
-            }
-
-            // Remove wrapping double quotes with escaped internals
-            if (cleanCredentials.startsWith('"') && cleanCredentials.endsWith('"')) {
-                try {
-                    cleanCredentials = JSON.parse(cleanCredentials);
-                } catch {
-                    cleanCredentials = cleanCredentials.slice(1, -1);
-                }
-            }
-
-            if (typeof cleanCredentials === 'string') {
-                // Replace literal \\n with actual \n (some env parsers double-escape)
-                cleanCredentials = cleanCredentials.replace(/\\\\n/g, '\\n');
-
-                // Extract JSON object between first { and last }
-                const jsonStart = cleanCredentials.indexOf('{');
-                const jsonEnd = cleanCredentials.lastIndexOf('}');
-                if (jsonStart >= 0 && jsonEnd > jsonStart) {
-                    if (jsonStart > 0) {
-                        console.warn('[Google Play] Trimming prefix of', jsonStart, 'chars');
-                    }
-                    cleanCredentials = cleanCredentials.substring(jsonStart, jsonEnd + 1);
-                }
-
-                // Unescape Docker/shell escaped quotes: \" → "
-                cleanCredentials = cleanCredentials.replace(/\\"/g, '"');
-                // Unescape escaped single quotes: \' → '
-                cleanCredentials = cleanCredentials.replace(/\\'/g, "'");
-                // Fix double-escaped newlines: \\n → \n
-                cleanCredentials = cleanCredentials.replace(/\\\\n/g, '\\n');
-
-                parsedCredentials = JSON.parse(cleanCredentials);
-            } else {
-                parsedCredentials = cleanCredentials;
-            }
-
-            // Validate minimum required fields
-            if (!parsedCredentials?.client_email || !parsedCredentials?.private_key) {
-                throw new Error('Missing required fields: client_email or private_key');
-            }
-        } catch (parseError) {
-            console.error('[Google Play] Failed to parse service account JSON:', parseError instanceof Error ? parseError.message : parseError);
-            console.error('[Google Play] Credential diagnostics:', {
-                length: credentials.length,
-                hasBraces: credentials.includes('{') && credentials.includes('}'),
-                hasClientEmail: credentials.includes('client_email'),
-                hasPrivateKey: credentials.includes('private_key'),
-            });
-            return {
-                isValid: false,
-                expiryDate: new Date(),
-                autoRenewing: false,
-                paymentState: 'unknown',
-                orderId: '',
-                error: 'Service account credentials not configured'
-            };
-        }
-
-        // Initialize Google Auth
-        const auth = new GoogleAuth({
-            credentials: parsedCredentials,
-            scopes: ['https://www.googleapis.com/auth/androidpublisher'],
-        });
-
-        const client = await auth.getClient();
-        const accessToken = await client.getAccessToken();
-
-        if (!accessToken.token) {
-            throw new Error('Failed to get access token');
-        }
+        const accessToken = await getGoogleAccessToken();
 
         // Call Google Play Developer API
-        const url = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${packageName}/purchases/subscriptions/${subscriptionId}/tokens/${purchaseToken}`;
+        const url = `${GOOGLE_PLAY_API_BASE}/applications/${packageName}/purchases/subscriptions/${subscriptionId}/tokens/${purchaseToken}`;
 
         const response = await fetch(url, {
             headers: {
-                'Authorization': `Bearer ${accessToken.token}`,
+                'Authorization': `Bearer ${accessToken}`,
             },
         });
 
@@ -191,6 +201,129 @@ export async function validateGooglePlaySubscription(
             paymentState: 'unknown',
             orderId: '',
             error: error instanceof Error ? error.message : 'Unknown error'
+        };
+    }
+}
+
+/**
+ * Validate a Google Play subscription purchase returning the rich
+ * GooglePlayValidationResult shape (used by the payment provider layer).
+ *
+ * Validity follows the provider semantics: paymentState 1 (received) or
+ * 2 (free trial) is considered valid.
+ */
+export async function validateGooglePlaySubscriptionRich(
+    packageName: string,
+    subscriptionId: string,
+    purchaseToken: string
+): Promise<GooglePlayValidationResult> {
+    try {
+        const accessToken = await getGoogleAccessToken();
+
+        const url = `${GOOGLE_PLAY_API_BASE}/applications/${packageName}/purchases/subscriptions/${subscriptionId}/tokens/${purchaseToken}`;
+
+        const response = await fetch(url, {
+            headers: {
+                Authorization: `Bearer ${accessToken}`,
+            },
+        });
+
+        if (!response.ok) {
+            const errorText = await response.text();
+            return {
+                valid: false,
+                productId: subscriptionId,
+                purchaseToken,
+                packageName,
+                rawResponse: { error: errorText, status: response.status },
+            };
+        }
+
+        const data = await response.json();
+
+        // paymentState: 0 = pending, 1 = received, 2 = free trial, 3 = deferred
+        const isValid = data.paymentState === 1 || data.paymentState === 2;
+
+        return {
+            valid: isValid,
+            orderId: data.orderId,
+            productId: subscriptionId,
+            purchaseToken,
+            packageName,
+            expiryTime: data.expiryTimeMillis
+                ? new Date(parseInt(data.expiryTimeMillis)).toISOString()
+                : undefined,
+            paymentState: data.paymentState,
+            acknowledgementState: data.acknowledgementState,
+            rawResponse: data,
+        };
+    } catch (error) {
+        console.error('[Google Play] Subscription validation error:', error);
+        return {
+            valid: false,
+            productId: subscriptionId,
+            purchaseToken,
+            packageName,
+            rawResponse: { error: error instanceof Error ? error.message : 'Unknown error' },
+        };
+    }
+}
+
+/**
+ * Validate a Google Play one-time product purchase.
+ *
+ * Validity: purchaseState 0 (purchased) is considered valid.
+ */
+export async function validateGooglePlayProductPurchase(
+    packageName: string,
+    productId: string,
+    purchaseToken: string
+): Promise<GooglePlayValidationResult> {
+    try {
+        const accessToken = await getGoogleAccessToken();
+
+        const url = `${GOOGLE_PLAY_API_BASE}/applications/${packageName}/purchases/products/${productId}/tokens/${purchaseToken}`;
+
+        const response = await fetch(url, {
+            headers: {
+                Authorization: `Bearer ${accessToken}`,
+            },
+        });
+
+        if (!response.ok) {
+            const errorText = await response.text();
+            return {
+                valid: false,
+                productId,
+                purchaseToken,
+                packageName,
+                rawResponse: { error: errorText, status: response.status },
+            };
+        }
+
+        const data = await response.json();
+
+        // purchaseState: 0 = purchased, 1 = canceled, 2 = pending
+        const isValid = data.purchaseState === 0;
+
+        return {
+            valid: isValid,
+            orderId: data.orderId,
+            productId,
+            purchaseToken,
+            packageName,
+            paymentState: data.purchaseState,
+            acknowledgementState: data.acknowledgementState,
+            rawResponse: data,
+        };
+    } catch (error) {
+        console.error('[Google Play] Product validation error:', error);
+        return {
+            valid: false,
+            productId,
+            purchaseToken,
+            packageName,
+            rawResponse: { error: error instanceof Error ? error.message : 'Unknown error' },
         };
     }
 }

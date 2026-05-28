@@ -6,10 +6,10 @@ import { Order, Product } from '@prisma/client'
 import { IPaymentProvider, CustomerInfo } from './base'
 import { PaymentProvider, PaymentMethod, PaymentResult, WebhookResult, GooglePlayValidationResult } from '@/types'
 import {
-  validateGooglePlaySubscription,
-  validateGooglePlayProduct,
+  validateGooglePlaySubscriptionRich,
+  validateGooglePlayProductPurchase,
   isGooglePlayConfigured,
-} from '@/lib/google-play-validator'
+} from '@/lib/google-play/validator'
 
 export class GooglePlayProvider implements IPaymentProvider {
   readonly name: PaymentProvider = 'GOOGLE_PLAY'
@@ -86,7 +86,7 @@ export class GooglePlayProvider implements IPaymentProvider {
     // notificationType: 1=RECOVERED, 2=RENEWED, 3=CANCELED, 4=PURCHASED, etc.
     const { subscriptionId, purchaseToken, notificationType } = notification
 
-    const validation = await validateGooglePlaySubscription(
+    const validation = await validateGooglePlaySubscriptionRich(
       packageName,
       subscriptionId,
       purchaseToken
@@ -115,7 +115,7 @@ export class GooglePlayProvider implements IPaymentProvider {
   ): Promise<WebhookResult> {
     const { sku, purchaseToken, notificationType } = notification
 
-    const validation = await validateGooglePlayProduct(
+    const validation = await validateGooglePlayProductPurchase(
       packageName,
       sku,
       purchaseToken
@@ -154,9 +154,9 @@ export class GooglePlayProvider implements IPaymentProvider {
     isSubscription: boolean = true
   ): Promise<GooglePlayValidationResult> {
     if (isSubscription) {
-      return validateGooglePlaySubscription(packageName, productId, purchaseToken)
+      return validateGooglePlaySubscriptionRich(packageName, productId, purchaseToken)
     }
-    return validateGooglePlayProduct(packageName, productId, purchaseToken)
+    return validateGooglePlayProductPurchase(packageName, productId, purchaseToken)
   }
 }
 

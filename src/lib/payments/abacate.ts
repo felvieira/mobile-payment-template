@@ -158,25 +158,3 @@ export async function checkAbacatePixStatus(abacatePaymentId: string): Promise<A
 
     return res.json()
 }
-
-import type { PaymentAdapter, CheckoutInput, CheckoutResult } from './types'
-
-export const abacateAdapter: PaymentAdapter = {
-  async createCheckout(input: CheckoutInput): Promise<CheckoutResult> {
-    const res = await createAbacatePixPayment(input.userId, input.customerEmail)
-    if (!res.success) throw new Error(res.error || 'Abacate PIX failed')
-    return {
-      brCode: res.data.brCode,
-      brCodeBase64: res.data.brCodeBase64,
-      providerSubId: res.data.id,
-      expiresAt: new Date(res.data.expiresAt),
-    }
-  },
-  async verifyWebhook(_req) {
-    throw new Error('verifyWebhook not implemented in adapter — handled in route')
-  },
-  async getStatus(providerSubId) {
-    const r = await checkAbacatePixStatus(providerSubId)
-    return { status: r.data.status === 'PAID' ? 'active' : 'expired' }
-  },
-}
