@@ -7,6 +7,7 @@ import { Order, Product } from '@prisma/client'
 import { IPaymentProvider, CustomerInfo } from './base'
 import { PaymentProvider, PaymentMethod, PaymentResult, WebhookResult } from '@/types'
 import { centsToDecimal } from '@/utils'
+import { getMPAccessToken } from '@/lib/mercadopago/config'
 
 const MERCADOPAGO_API_URL = 'https://api.mercadopago.com'
 
@@ -15,15 +16,16 @@ export class MercadoPagoProvider implements IPaymentProvider {
   readonly supportedMethods: PaymentMethod[] = ['CREDIT_CARD', 'DEBIT_CARD', 'PIX', 'BOLETO']
 
   isConfigured(): boolean {
-    return !!process.env.MERCADOPAGO_ACCESS_TOKEN
+    try {
+      getMPAccessToken()
+      return true
+    } catch {
+      return false
+    }
   }
 
   private getAccessToken(): string {
-    const token = process.env.MERCADOPAGO_ACCESS_TOKEN
-    if (!token) {
-      throw new Error('MERCADOPAGO_ACCESS_TOKEN não configurado')
-    }
-    return token
+    return getMPAccessToken()
   }
 
   private getBaseUrl(): string {
