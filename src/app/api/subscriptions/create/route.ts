@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { stripe } from '@/lib/stripe'
+import { getStripe } from '@/lib/stripe'
 import { auth } from '@/lib/auth'
 import { z } from 'zod'
 
@@ -23,7 +23,7 @@ export async function POST(request: Request) {
     const customerEmail = session.user.email
 
     // Create or get customer
-    const customers = await stripe.customers.list({
+    const customers = await getStripe().customers.list({
       email: customerEmail,
       limit: 1,
     })
@@ -32,7 +32,7 @@ export async function POST(request: Request) {
     if (customers.data.length > 0) {
       customerId = customers.data[0].id
     } else {
-      const customer = await stripe.customers.create({
+      const customer = await getStripe().customers.create({
         email: customerEmail,
         name: customerName,
       })
@@ -40,7 +40,7 @@ export async function POST(request: Request) {
     }
 
     // Create subscription
-    const subscription = await stripe.subscriptions.create({
+    const subscription = await getStripe().subscriptions.create({
       customer: customerId,
       items: [{ price: priceId }],
       payment_behavior: 'default_incomplete',

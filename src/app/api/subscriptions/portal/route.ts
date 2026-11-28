@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { stripe } from '@/lib/stripe'
+import { getStripe } from '@/lib/stripe'
 import { auth } from '@/lib/auth'
 import { isAdmin } from '@/lib/auth/admin'
 import { prisma } from '@/lib/db'
@@ -34,7 +34,7 @@ export async function POST(request: Request) {
     }
 
     // Resolve the Stripe customer id from the user's subscription.
-    const stripeSubscription = await stripe.subscriptions.retrieve(
+    const stripeSubscription = await getStripe().subscriptions.retrieve(
       userSubscription.providerSubId
     )
     const customerId =
@@ -50,7 +50,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
-    const portalSession = await stripe.billingPortal.sessions.create({
+    const portalSession = await getStripe().billingPortal.sessions.create({
       customer: customerId,
       return_url: returnUrl,
     })

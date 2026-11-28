@@ -1,33 +1,41 @@
-name: Deploy Web
+name: Web
 
 on:
   push:
     branches: [main, master]
   pull_request:
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Executar o webhook do Coolify para este repositório
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: npm
-
       - run: npm ci
-
+      - run: npm run test:starter
       - run: npm run build
-        env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          NEXTAUTH_SECRET: ${{ secrets.NEXTAUTH_SECRET }}
-          NEXTAUTH_URL: ${{ secrets.NEXTAUTH_URL }}
 
   deploy:
     needs: build
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
+    environment: production
+    if: github.event_name == 'workflow_dispatch' && inputs.deploy && (github.ref_name == 'main' || github.ref_name == 'master')
     steps:
       - name: Trigger Coolify deploy
-        run: curl -X POST "${{ secrets.COOLIFY_DEPLOY_WEBHOOK }}"
+        env:
+          COOLIFY_DEPLOY_WEBHOOK: ${{ secrets.COOLIFY_DEPLOY_WEBHOOK }}
+        run: |
+          test -n "$COOLIFY_DEPLOY_WEBHOOK"
+          curl --fail-with-body --silent --show-error --request POST "$COOLIFY_DEPLOY_WEBHOOK" >/dev/null

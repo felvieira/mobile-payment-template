@@ -1,3 +1,5 @@
+import { requireAbacateApiKey } from './abacatepay-config'
+
 const ABACATEPAY_API_URL = 'https://api.abacatepay.com/v1'
 
 interface PixQrCodeResponse {
@@ -24,11 +26,7 @@ interface CreatePixParams {
 }
 
 export async function createPixQrCode(params: CreatePixParams): Promise<PixQrCodeResponse['data']> {
-  const apiKey = process.env.ABACATEPAY_API_KEY
-
-  if (!apiKey) {
-    throw new Error('ABACATEPAY_API_KEY não configurado')
-  }
+  const apiKey = requireAbacateApiKey()
 
   const requestBody = {
     amount: params.amount, // Abacate Pay espera em centavos
@@ -64,11 +62,7 @@ export async function createPixQrCode(params: CreatePixParams): Promise<PixQrCod
 }
 
 export async function checkPixStatus(pixId: string): Promise<{ status: string; expiresAt: string }> {
-  const apiKey = process.env.ABACATEPAY_API_KEY
-
-  if (!apiKey) {
-    throw new Error('ABACATEPAY_API_KEY não configurado')
-  }
+  const apiKey = requireAbacateApiKey()
 
   const response = await fetch(`${ABACATEPAY_API_URL}/pixQrCode/check?id=${pixId}`, {
     headers: {
@@ -89,13 +83,9 @@ export async function checkPixStatus(pixId: string): Promise<{ status: string; e
 }
 
 export async function simulatePixPayment(pixId: string): Promise<void> {
-  const apiKey = process.env.ABACATEPAY_API_KEY
+  const apiKey = requireAbacateApiKey()
 
-  if (!apiKey) {
-    throw new Error('ABACATEPAY_API_KEY não configurado')
-  }
-
-  console.log('Simulando PIX:', { pixId, apiKey: apiKey.substring(0, 10) + '...' })
+  console.log('Simulando PIX:', { pixId })
 
   // Só funciona em ambiente de desenvolvimento
   // API espera id como querystring

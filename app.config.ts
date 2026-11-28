@@ -1,8 +1,13 @@
 export const APP_CONFIG = {
   /** Display name shown in UI and Android launcher. */
   name: 'Payment Hub Demo',
+  shortName: 'Payment Hub',
+  description: 'Demonstração de pagamentos, assinaturas e compras no app.',
+  locale: 'pt-BR',
+  themeColor: '#171717',
+  backgroundColor: '#ffffff',
   /** Reverse-DNS Android package + Tauri identifier. Must be globally unique. */
-  packageName: 'com.payment_hub.demo',
+  packageName: 'com.paymenthub.demo',
   /** Deep link scheme. Used for Stripe success_url and OAuth redirect. */
   deepLinkScheme: 'payment-hub',
   /** Public production URL — must match Stripe webhook target and Google OAuth allowed origin. */

@@ -1,3 +1,4 @@
+import { getAbacateWebhookSecret } from '@/lib/abacatepay-config'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { validateWebhookSignature } from '@/lib/abacatepay'
@@ -9,7 +10,7 @@ export async function POST(request: NextRequest) {
     const webhookSecret = searchParams.get('webhookSecret')
 
     // Valida secret da query (time-safe)
-    const expectedSecret = process.env.ABACATEPAY_WEBHOOK_SECRET
+    const expectedSecret = process.env.ABACATEPAY_WEBHOOK_SECRET || getAbacateWebhookSecret()
     if (!expectedSecret || !timingSafeEqualStr(webhookSecret || '', expectedSecret)) {
       console.error('Webhook secret inválido')
       return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })

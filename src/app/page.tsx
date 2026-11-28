@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { APP_CONFIG } from '../../app.config'
 import { ShoppingCart, Settings, History } from 'lucide-react'
 
 interface Product {
@@ -57,7 +58,7 @@ export default function StorePage() {
       {/* Header */}
       <header className="bg-white shadow-sm">
         <div className="container mx-auto px-4 py-4 flex justify-between items-center">
-          <h1 className="text-2xl font-bold">Payment Hub</h1>
+          <h1 className="text-2xl font-bold">{APP_CONFIG.shortName}</h1>
           <div className="flex gap-2">
             <Link href="/history">
               <Button variant="outline" size="sm">

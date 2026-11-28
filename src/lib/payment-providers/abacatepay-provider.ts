@@ -3,6 +3,7 @@
 // ============================================
 
 import crypto from 'crypto'
+import { getAbacateApiKey, getAbacateWebhookSecret, requireAbacateApiKey } from '../abacatepay-config'
 import { Order, Product } from '@prisma/client'
 import { IPaymentProvider, CustomerInfo } from './base'
 import { PaymentProvider, PaymentMethod, PaymentResult, WebhookResult } from '@/types'
@@ -16,15 +17,7 @@ export class AbacatePayProvider implements IPaymentProvider {
   readonly supportedMethods: PaymentMethod[] = ['PIX']
 
   isConfigured(): boolean {
-    return !!process.env.ABACATEPAY_API_KEY
-  }
-
-  private getApiKey(): string {
-    const apiKey = process.env.ABACATEPAY_API_KEY
-    if (!apiKey) {
-      throw new Error('ABACATEPAY_API_KEY não configurado')
-    }
-    return apiKey
+    return !!getAbacateApiKey()
   }
 
   async createPayment(
@@ -32,7 +25,7 @@ export class AbacatePayProvider implements IPaymentProvider {
     product: Product | null,
     customerInfo: CustomerInfo
   ): Promise<PaymentResult> {
-    const apiKey = this.getApiKey()
+    const apiKey = requireAbacateApiKey()
 
     // Calculate expiration
     const expiresAt = new Date()
@@ -126,10 +119,10 @@ export class AbacatePayProvider implements IPaymentProvider {
   }
 
   validateWebhookSignature(signature: string, payload: string): boolean {
-    const webhookSecret = process.env.ABACATEPAY_WEBHOOK_SECRET
+    const webhookSecret = process.env.ABACATEPAY_WEBHOOK_SECRET || getAbacateWebhookSecret()
 
     if (!webhookSecret) {
-      console.warn('ABACATEPAY_WEBHOOK_SECRET não configurado')
+      console.warn('Segredo de webhook AbacatePay ausente')
       return false
     }
 
@@ -163,7 +156,7 @@ export class AbacatePayProvider implements IPaymentProvider {
    * Simulate PIX payment (development only)
    */
   async simulatePayment(pixId: string): Promise<void> {
-    const apiKey = this.getApiKey()
+    const apiKey = requireAbacateApiKey()
 
     const response = await fetch(
       `${ABACATEPAY_API_URL}/pixQrCode/simulate-payment?id=${pixId}`,

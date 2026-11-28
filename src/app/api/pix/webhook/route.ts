@@ -1,3 +1,4 @@
+import { getAbacateWebhookSecret } from '@/lib/abacatepay-config'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { timingSafeEqualStr } from '@/lib/crypto-utils'
@@ -15,7 +16,7 @@ import { timingSafeEqualStr } from '@/lib/crypto-utils'
 export async function POST(request: NextRequest) {
     try {
         // Validate webhook secret from query param.
-        const webhookSecret = process.env.ABACATE_PAY_WEBHOOK_SECRET
+        const webhookSecret = getAbacateWebhookSecret()
         if (webhookSecret) {
             const url = new URL(request.url)
             const querySecret = url.searchParams.get('webhookSecret')

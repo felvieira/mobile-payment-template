@@ -9,3 +9,27 @@ e2e
 setup-apk-iap-guide
 .env
 .env.local
+
+# Somente configuração pública entra no build
+**/.env*
+**/*.pem
+**/*.p8
+**/*.p12
+**/*.jks
+**/*.keystore
+**/keystore.properties
+**/keystore.base64
+**/google-services.json
+**/google-play-publisher.json
+**/service-account*.json
+**/*service-account*.json
+
+/src-tauri
+/android-release
+/android-signing
+/store-assets
+/firebase
+/.local
+
+**/firebase-key.json
+**/gen-lang-client-*.json

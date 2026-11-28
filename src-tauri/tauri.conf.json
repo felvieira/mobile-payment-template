@@ -2,7 +2,7 @@
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Payment Hub Demo",
   "version": "0.1.0",
-  "identifier": "com.payment_hub.demo",
+  "identifier": "com.paymenthub.demo",
   "build": {
     "frontendDist": "../out",
     "beforeBuildCommand": "npm run build:tauri"
@@ -22,10 +22,15 @@
     }
   },
   "plugins": {
-    "deepLink": {
-      "mobile": {
-        "scheme": "payment-hub"
-      }
+    "deep-link": {
+      "mobile": [
+        {
+          "scheme": [
+            "payment-hub"
+          ],
+          "appLink": false
+        }
+      ]
     }
   },
   "bundle": {

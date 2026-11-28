@@ -1,27 +1,13 @@
 # Payment Hub
 
-> **Template repo** — fork this to build new mobile apps with payments, IAP, notifications, and CI already wired. See [TEMPLATE.md](TEMPLATE.md) for the replication guide.
-
-## Quick start (web)
+Base para SaaS web/PWA e Android com pagamentos, PostgreSQL, MinIO e CI. Use o [guia do starter](docs/starter-kit.md) para clonar, gerar ícones e carregar credenciais do Acesso às Chaves.
 
 ```bash
-npm install
-cp .env.example .env.local  # fill in test keys
-npx prisma generate
-npm run dev                  # http://localhost:3000
+npm ci
+docker compose up --build
 ```
 
-Visit `/sandbox/mercadopago` or `/sandbox/stripe` to test all payment modes with live test credentials.
-
-## Quick start (Android)
-
-Prerequisites: Rust, Android Studio, NDK r25+, Java 17
-
-```bash
-npm run tauri:android:init   # one-time: generates src-tauri/gen/android/
-node scripts/configure-android-project.js
-npm run tauri:android:dev    # opens app in connected device/emulator
-```
+Abra http://localhost:3002. Para Android, siga a preparação do Firebase, assinatura e configuração do Google Play no guia.
 
 ## Paywall demo
 
@@ -61,46 +47,6 @@ See [docs/integrations/](./docs/integrations/) for full setup guides per gateway
 - **Webhooks**: Confirmação automática de pagamentos
 - **Docker Ready**: PostgreSQL + App containerizados
 - **NextAuth**: Google OAuth integrado
-
-## Setup
-
-### 1. Instale dependências
-
-```bash
-npm install
-```
-
-### 2. Configure variáveis de ambiente
-
-```bash
-cp .env.example .env.local
-```
-
-Edite `.env.local` com suas chaves (veja comentários no arquivo — cada var indica REUSABLE ou PER-APP).
-
-### 3. Suba o banco de dados
-
-```bash
-docker-compose up -d postgres
-```
-
-### 4. Execute as migrations
-
-```bash
-npx prisma generate
-npx prisma db push
-```
-
-### 5. Inicie o servidor
-
-```bash
-npm run dev
-```
-
-Acesse:
-- **Loja**: http://localhost:3000
-- **Admin**: http://localhost:3000/admin
-- **Sandbox**: http://localhost:3000/sandbox/mercadopago
 
 ## Estrutura do Projeto
 

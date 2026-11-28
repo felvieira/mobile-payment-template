@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { stripe } from '@/lib/stripe'
+import { getStripe } from '@/lib/stripe'
 import { auth } from '@/lib/auth'
 import { isAdmin } from '@/lib/auth/admin'
 import { prisma } from '@/lib/db'
@@ -36,7 +36,7 @@ export async function POST(request: Request) {
     }
 
     // Cancel subscription at the provider
-    const subscription = await stripe.subscriptions.cancel(subscriptionId)
+    const subscription = await getStripe().subscriptions.cancel(subscriptionId)
 
     // Reflect the new status in the DB
     await prisma.subscription.update({

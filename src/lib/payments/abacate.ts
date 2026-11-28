@@ -1,19 +1,7 @@
 import { APP_CONFIG } from '../../../app.config'
+import { getAbacateEnv, requireAbacateApiKey } from '../abacatepay-config'
 
 const ABACATE_API_BASE = 'https://api.abacatepay.com'
-
-function getAbacateApiKey(): string {
-    const env = process.env.ABACATE_PAY_ENV || 'dev'
-    const key = env === 'prod'
-        ? process.env.ABACATE_PAY_PROD_API_KEY
-        : process.env.ABACATE_PAY_DEV_API_KEY
-    if (!key) throw new Error(`Abacate Pay API key not configured for env: ${env}`)
-    return key
-}
-
-function getAbacateEnv(): 'dev' | 'prod' {
-    return (process.env.ABACATE_PAY_ENV as 'dev' | 'prod') || 'dev'
-}
 
 export interface AbacatePixResponse {
     data: {
@@ -43,7 +31,7 @@ export interface AbacateCheckResponse {
  * Create a PIX QR code payment via Abacate Pay (v2 transparent API)
  */
 export async function createAbacatePixPayment(userId: string, userEmail?: string): Promise<AbacatePixResponse> {
-    const apiKey = getAbacateApiKey()
+    const apiKey = requireAbacateApiKey()
     const amountCents = Math.round(APP_CONFIG.pricing.annual * 100) // 7990
 
     // v2 transparent endpoint — returns brCode directly (no redirect)
@@ -89,7 +77,7 @@ export async function createAbacatePixPayment(userId: string, userEmail?: string
 
 /** v1 fallback — same endpoint the PosterFlix project uses successfully */
 async function createAbacatePixPaymentV1(userId: string, amountCents: number): Promise<AbacatePixResponse> {
-    const apiKey = getAbacateApiKey()
+    const apiKey = requireAbacateApiKey()
 
     const body = {
         amount: amountCents,
@@ -130,7 +118,7 @@ async function createAbacatePixPaymentV1(userId: string, amountCents: number): P
  * Tries v2 first, falls back to v1
  */
 export async function checkAbacatePixStatus(abacatePaymentId: string): Promise<AbacateCheckResponse> {
-    const apiKey = getAbacateApiKey()
+    const apiKey = requireAbacateApiKey()
     const headers = {
         'Authorization': `Bearer ${apiKey}`,
         'Content-Type': 'application/json',

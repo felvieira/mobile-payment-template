@@ -47,7 +47,6 @@ next-env.d.ts
 # Tauri build artifacts
 src-tauri/gen/
 src-tauri/target/
-src-tauri/Cargo.lock
 
 # Graphify knowledge graph (local only)
 graphify-out/
@@ -63,3 +62,19 @@ android-signing/keystore.properties
 android-signing/keystore.base64
 playwright-report/
 test-results/
+
+# Configurações e credenciais materializadas localmente
+/firebase/google-services.json
+/google-play-publisher.json
+**/google-play-publisher.json
+**/service-account*.json
+**/*service-account.json
+**/*.p8
+**/*.p12
+/android-release/
+/store-assets/
+/src-tauri/icons/ios/
+/src-tauri/tauri.android.conf.json
+
+**/firebase-key.json
+**/gen-lang-client-*.json
