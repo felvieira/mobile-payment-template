@@ -39,6 +39,38 @@ npm run secrets -- with PLAY_STORE_SERVICE_ACCOUNT_JSON=shared/PLAY_STORE_SERVIC
 
 O JSON publicador só entra no job de publicação. O aplicativo Android recebe `google-services.json` registrado para o pacote dele. O backend recebe `FCM_SERVICE_ACCOUNT_JSON` para push e `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` para validação de compras quando habilitadas. Use a permissão mínima exigida pelo app no Play Console.
 
+## E-mail transacional com Amazon SES
+
+O módulo usa o nome e a URL de `app.config.ts`. Inclui boas-vindas, confirmação de endereço e confirmação de pagamento em HTML e texto puro. A versão de texto acompanha todo envio.
+
+```bash
+npm run --silent email:preview -- welcome > /tmp/saas-welcome.html
+npm run --silent email:preview -- payment-confirmed > /tmp/saas-payment.html
+```
+
+No ambiente do servidor, configure `AWS_SES_REGION` e `AWS_SES_FROM_EMAIL` com a região e o endereço de uma identidade verificada no SES. `AWS_SES_REPLY_TO_EMAIL` direciona respostas e `AWS_SES_CONFIGURATION_SET` vincula eventos do SES. O SDK usa a cadeia padrão de credenciais da AWS. Use uma role IAM ou injete as credenciais do perfil do app pelo Keychain e pelo ambiente de runtime. A role de envio precisa de `ses:SendEmail` na identidade usada. Apps que hoje usam a interface SMTP do SES precisam configurar uma role IAM ou credenciais da API para usar este adaptador. [Credenciais SMTP do SES](https://docs.aws.amazon.com/ses/latest/dg/smtp-credentials.html)
+
+Para ligar a um evento do app, chame no servidor após confirmar a operação no banco.
+
+```ts
+import { renderEmail } from '@/lib/email/templates'
+import { sendTransactionalEmail } from '@/lib/email/ses'
+
+// APP_CONFIG vem de app.config.ts.
+const message = renderEmail(APP_CONFIG, { name: 'welcome', recipientName: user.name ?? undefined })
+const messageId = await sendTransactionalEmail(user.email, message)
+```
+
+Use uma chave única do evento de negócio para impedir envios duplicados em webhooks e jobs reexecutáveis. O `verify-email` recebe um link HTTPS do próprio app. A rota, o token e a validade desse link pertencem ao app que o consome. A integração fica disponível para chamadas explícitas do backend.
+
+Para fazer um envio real de teste com dados fictícios, use um destinatário autorizado. No sandbox do SES, use um destinatário verificado ou o simulador da AWS.
+
+```bash
+npm run email:send-test -- success@simulator.amazonses.com welcome
+```
+
+O ID indica aceitação pelo SES. Acompanhe entregas e bounces nos eventos do configuration set configurado. [Identidades verificadas](https://docs.aws.amazon.com/ses/latest/dg/verify-addresses-and-domains.html) · [Credenciais do SDK](https://docs.aws.amazon.com/sdk-for-javascript/v3/developer-guide/setting-credentials-node.html)
+
 ## Android
 
 1. Configure `productionUrl` com o site deste app. O WebView Android carrega essa origem HTTPS e a capacidade Tauri permite acesso à ponte nativa nessa origem. O Next roda no servidor e fornece as APIs na mesma origem. Valide login no dispositivo, incluindo o fluxo de navegador externo se usar OAuth.

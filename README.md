@@ -1,6 +1,6 @@
 # Payment Hub
 
-Base para SaaS web/PWA e Android com pagamentos, PostgreSQL, MinIO e CI. Use o [guia do starter](docs/starter-kit.md) para clonar, gerar ícones e carregar credenciais do Acesso às Chaves.
+Base para SaaS web/PWA e Android com pagamentos, e-mail transacional pelo Amazon SES, PostgreSQL, MinIO e CI. Use o [guia do starter](docs/starter-kit.md) para clonar, gerar ícones e carregar credenciais do Acesso às Chaves.
 
 ```bash
 npm ci
