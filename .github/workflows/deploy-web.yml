@@ -33,9 +33,24 @@ jobs:
     environment: production
     if: github.event_name == 'workflow_dispatch' && inputs.deploy && (github.ref_name == 'main' || github.ref_name == 'master')
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - name: Trigger Coolify deploy
         env:
           COOLIFY_DEPLOY_WEBHOOK: ${{ secrets.COOLIFY_DEPLOY_WEBHOOK }}
         run: |
           test -n "$COOLIFY_DEPLOY_WEBHOOK"
           curl --fail-with-body --silent --show-error --request POST "$COOLIFY_DEPLOY_WEBHOOK" >/dev/null
+
+      - name: Aguardar deploy e validar aplicação
+        env:
+          SMOKE_URL: ${{ vars.SMOKE_URL }}
+        run: |
+          test -n "$SMOKE_URL"
+          for attempt in $(seq 1 30); do
+            if node scripts/smoke.mjs "$SMOKE_URL"; then exit 0; fi
+            sleep 10
+          done
+          exit 1

@@ -28,7 +28,8 @@
     "secrets": "node scripts/saas-secrets.mjs",
     "tauri": "tauri",
     "email:preview": "node scripts/email.mjs preview",
-    "email:send-test": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/email.mjs send-test"
+    "email:send-test": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/email.mjs send-test",
+    "smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-sesv2": "3.1179.0",

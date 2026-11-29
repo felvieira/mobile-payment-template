@@ -84,3 +84,13 @@ O ID indica aceitação pelo SES. Acompanhe entregas e bounces nos eventos do co
 Use os nomes atuais no app de origem e mapeie aliases no comando de provisionamento, sem renomear o runtime de uma vez. Importe do ambiente configurado, confira as permissões da credencial e valide em staging antes de trocar produção. Preserve os valores existentes na plataforma até confirmar o primeiro deploy. Em caso de falha, restaure a configuração anterior da plataforma. O starter torna esse fluxo repetível sem acoplar o runtime de produção ao Keychain do Mac.
 
 Referências [Stripe](https://docs.stripe.com/keys), [AbacatePay](https://abacatepay.readme.io/reference/webhooks), [Firebase para Android](https://firebase.google.com/docs/android/setup), [Google Play Developer API](https://developers.google.com/android-publisher/getting_started), [capabilities Tauri](https://v2.tauri.app/security/capabilities/).
+
+## Operação
+
+A rota `GET /api/health` testa o processo e a conexão PostgreSQL. O smoke test consulta essa rota e o manifest com `npm run smoke -- https://app.example.com`. No ambiente GitHub `production`, configure a variável `SMOKE_URL` para executar o teste após solicitar o deploy. O webhook do Coolify inicia o deploy de forma assíncrona. O smoke confirma disponibilidade, mas não comprova qual commit está respondendo.
+
+Para o Compose local, com banco e MinIO saudáveis, rode `scripts/operations/backup.sh /caminho/novo/backup`. A cópia contém o dump PostgreSQL e os objetos atuais do bucket. Mantenha backups protegidos e fora do host. Para restaurar, inicie um banco e bucket vazios e rode `scripts/operations/restore-empty.sh /caminho/backup`. Se uma restauração falhar pela metade, descarte apenas os destinos de restauração e reinicie com destinos vazios. O backup de objetos cobre os conteúdos atuais. Versionamento, políticas e metadados S3 exigem procedimento específico antes de uso em produção.
+
+## Planos e cotas
+
+`consumeQuota(userId, feature, plans)`, em `src/lib/access`, resolve assinaturas ativas pelo `planId` e aplica o plano `free` por padrão. Cada app deve definir os IDs reais dos planos, nomes dos recursos e limites. Um valor inteiro limita operações por mês UTC, zero bloqueia, e `null` permite uso ilimitado. Chame no backend depois de autenticar e antes de executar o recurso. A operação incrementa o contador atomicamente e retorna `allowed`. Para operações que possam falhar ou ser repetidas, o app precisa de um fluxo transacional e idempotente específico para seu trabalho.
