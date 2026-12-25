@@ -1,0 +1,14 @@
+"$schema" = "schemas/schema.json"
+[default]
+description = """
+This permission set configures which
+install-referrer features are by default exposed.
+
+#### Granted Permissions
+
+It allows reading the Google Play Install Referrer
+(gclid/utm_* parsed from it) on first app open.
+
+"""
+
+permissions = ["allow-get-install-referrer"]

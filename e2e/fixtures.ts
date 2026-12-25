@@ -1,4 +1,4 @@
-import { test as base, expect } from '@playwright/test'
+import { test as base, expect, type APIRequestContext } from '@playwright/test'
 
 // Test data
 export const TEST_CUSTOMER = {
@@ -14,7 +14,7 @@ export const STRIPE_TEST_CARDS = {
 }
 
 // Helper to create a test product via API
-export async function createTestProduct(request: any): Promise<string> {
+export async function createTestProduct(request: APIRequestContext): Promise<string> {
   const response = await request.post('/api/products', {
     data: {
       name: `Test Product ${Date.now()}`,
@@ -28,13 +28,15 @@ export async function createTestProduct(request: any): Promise<string> {
 }
 
 // Helper to get orders by email
-export async function getOrdersByEmail(request: any, email: string) {
+export interface TestOrder { id: string; status: string; paymentProvider: string; paymentMethod: string }
+
+export async function getOrdersByEmail(request: APIRequestContext, email: string): Promise<TestOrder[]> {
   const response = await request.get(`/api/orders?email=${encodeURIComponent(email)}`)
   return response.json()
 }
 
 // Helper to cleanup test data
-export async function cleanupTestProduct(request: any, productId: string) {
+export async function cleanupTestProduct(request: APIRequestContext, productId: string) {
   await request.delete(`/api/products/${productId}`)
 }
 
@@ -42,9 +44,9 @@ export async function cleanupTestProduct(request: any, productId: string) {
 export const test = base.extend<{
   testProductId: string
 }>({
-  testProductId: async ({ request }, use) => {
+  testProductId: async ({ request }, provide) => {
     const productId = await createTestProduct(request)
-    await use(productId)
+    await provide(productId)
     // Cleanup after test
     await cleanupTestProduct(request, productId)
   },

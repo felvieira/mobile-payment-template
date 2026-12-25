@@ -75,21 +75,21 @@ test.describe('PIX Payment - Compra Real com Simulação', () => {
       // 12. Verificar no banco que o pedido foi criado
       // Nota: O status pode ser PAID ou PENDING dependendo da velocidade do webhook
       const orders = await getOrdersByEmail(request, TEST_CUSTOMER.email)
-      const pixOrder = orders.find((o: any) => o.paymentProvider === 'ABACATEPAY' || o.paymentMethod === 'PIX')
+      const pixOrder = orders.find((o) => o.paymentProvider === 'ABACATEPAY' || o.paymentMethod === 'PIX')
 
       expect(pixOrder).toBeDefined()
       // Aceita PAID ou PENDING pois o webhook pode não ter chegado a tempo
-      expect(['PAID', 'PENDING']).toContain(pixOrder.status)
+      expect(['PAID', 'PENDING']).toContain(pixOrder?.status)
     } else {
       // Se não estiver em modo DEV, só verificamos que o PIX foi gerado corretamente
       console.log('Modo produção - PIX gerado com sucesso, simulação não disponível')
 
       // Verificar que o pedido foi criado como PENDING
       const orders = await getOrdersByEmail(request, TEST_CUSTOMER.email)
-      const pixOrder = orders.find((o: any) => o.paymentProvider === 'ABACATEPAY' || o.paymentMethod === 'PIX')
+      const pixOrder = orders.find((o) => o.paymentProvider === 'ABACATEPAY' || o.paymentMethod === 'PIX')
 
       expect(pixOrder).toBeDefined()
-      expect(pixOrder.status).toBe('PENDING')
+      expect(pixOrder?.status).toBe('PENDING')
     }
   })
 

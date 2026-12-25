@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- No extra permissions needed: the Install Referrer API is accessed
+         via the Play Store service connection (InstallReferrerClient),
+         which does not require a manifest permission. -->
+    <queries>
+        <intent>
+            <action android:name="com.google.android.finsky.BIND_GET_INSTALL_REFERRER_SERVICE" />
+        </intent>
+    </queries>
+</manifest>

@@ -2,7 +2,7 @@
 // ORDER TYPES
 // ============================================
 
-import { Order, Transaction, Product } from '@prisma/client'
+import { Order, Transaction, Product } from '@/generated/prisma/client'
 
 /**
  * Order status enum

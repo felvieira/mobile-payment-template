@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import type { Viewport } from "next";
 import { APP_CONFIG } from "../../app.config";
+import { NativeBridge } from "@/components/native-bridge";
 import { RegisterServiceWorker } from "./register-service-worker";
 import "./globals.css";
 
@@ -49,6 +50,7 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
         {children}
+        <NativeBridge />
         <RegisterServiceWorker />
       </body>
     </html>

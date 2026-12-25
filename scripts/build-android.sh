@@ -9,8 +9,7 @@ test -s "$signing/store-pass"
 test -s "$signing/key-pass"
 test -s "$signing/key-alias"
 
-npm run tauri:android:init -- --ci
-node scripts/configure-android-project.js
+npm run tauri:android:init
 npx --no-install tauri android build --target aarch64 --apk --aab
 outputs=src-tauri/gen/android/app/build/outputs
 apk="$(find "$outputs/apk" -name '*release*.apk' -type f -print -quit)"

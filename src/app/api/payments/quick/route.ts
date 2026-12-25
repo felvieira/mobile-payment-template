@@ -8,6 +8,9 @@ import { createQuickPaymentSchema, validateBody } from '@/lib/validations'
 import { errorResponse, withErrorHandler } from '@/lib/api-middleware'
 import { checkRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
 import { logger, generateRequestId } from '@/lib/logger'
+import { getSessionUser } from '@/lib/auth'
+import { isAdmin } from '@/lib/auth/admin'
+import { signQuickPayment, timingSafeEqualStr } from '@/lib/crypto-utils'
 import { PaymentError, PaymentProvider } from '@/types'
 
 async function handler(request: NextRequest): Promise<NextResponse> {
@@ -15,7 +18,7 @@ async function handler(request: NextRequest): Promise<NextResponse> {
   const log = logger.payment.withRequest(requestId)
 
   // Rate limiting
-  const rateLimit = checkRateLimit(request, { ...RATE_LIMITS.payment, keyPrefix: 'quick' })
+  const rateLimit = await checkRateLimit(request, { ...RATE_LIMITS.payment, keyPrefix: 'quick' })
   if (!rateLimit.allowed) {
     log.warn('Rate limit exceeded')
     return errorResponse('Taxa de requisições excedida', 429, 'RATE_LIMIT_EXCEEDED')
@@ -31,6 +34,15 @@ async function handler(request: NextRequest): Promise<NextResponse> {
   }
 
   const input = validation.data
+
+  // O valor vem do cliente: só vale assinado pelo admin ou enviado por ele.
+  const signed =
+    !!input.signature &&
+    input.currency === 'BRL' &&
+    timingSafeEqualStr(input.signature, signQuickPayment(input.amount, input.description))
+  if (!signed && !isAdmin((await getSessionUser())?.email)) {
+    return errorResponse('Link de cobrança inválido', 403, 'FORBIDDEN')
+  }
 
   log.info('Creating quick payment', {
     provider: input.paymentProvider,

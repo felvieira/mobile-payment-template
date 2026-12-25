@@ -84,6 +84,9 @@ Thumbs.db
 **/src-tauri/gen/
 **/src-tauri/target/
 **/src-tauri/tauri.android.conf.json
+**/src-tauri/tauri.ios.conf.json
+src/generated
+tests
 
 **/firebase-key.json
 **/gen-lang-client-*.json

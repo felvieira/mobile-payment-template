@@ -178,7 +178,7 @@ test.describe('Stripe Payment - Compra Real', () => {
       // Verificar no banco
       await page.waitForTimeout(3000)
       const orders = await getOrdersByEmail(request, TEST_CUSTOMER.email)
-      const stripeOrder = orders.find((o: any) => o.paymentProvider === 'STRIPE')
+      const stripeOrder = orders.find((o) => o.paymentProvider === 'STRIPE')
 
       if (stripeOrder) {
         console.log('Pedido encontrado:', stripeOrder.id, 'Status:', stripeOrder.status)

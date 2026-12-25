@@ -44,10 +44,10 @@ Ao clonar este template e criar um novo app, siga estes passos:
 - [ ] Configure Service Account com androidpublisher API
 - [ ] Crie produtos de assinatura (monthly/annual)
 - [ ] Configure RTDN via Pub/Sub: `https://seu-dominio/api/iap/google-play-rtdn?secret=RTDN_WEBHOOK_SECRET`
-- [ ] Defina `GOOGLE_PLAY_PACKAGE_NAME`, `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`, `RTDN_WEBHOOK_SECRET`
-- [ ] Defina `NEXT_PUBLIC_GOOGLE_PLAY_PRODUCT_ID` e `NEXT_PUBLIC_GOOGLE_PLAY_ANNUAL_PRODUCT_ID`
+- [ ] Defina `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` e `RTDN_WEBHOOK_SECRET`
+- [ ] Use em `app.config.ts` o pacote e os IDs criados na Play Console
 
 ### 6. Deploy
 - [ ] Configure todas as vars de produção no seu hosting (Coolify, Vercel, Railway, etc.)
 - [ ] Mude `MERCADOPAGO_ENV=prod` se usar MercadoPago em produção
-- [ ] Configure `CRON_SECRET` e agende `POST /api/cron/reconcile-google-play` diariamente
+- [ ] Configure `CRON_SECRET` e agende `POST /api/cron/reconcile-stripe` e `POST /api/cron/reconcile-google-play` diariamente

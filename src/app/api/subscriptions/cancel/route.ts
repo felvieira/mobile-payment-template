@@ -1,58 +1,27 @@
 import { NextResponse } from 'next/server'
-import { getStripe } from '@/lib/stripe'
-import { auth } from '@/lib/auth'
-import { isAdmin } from '@/lib/auth/admin'
-import { prisma } from '@/lib/db'
-import { z } from 'zod'
+import { errorResponse, withErrorHandler } from '@/lib/api-middleware'
+import { getSessionUser } from '@/lib/auth'
+import { cancelMPSubscription, syncMPSubscription } from '@/lib/mercadopago/subscriptions'
+import { getStripe, syncStripeSubscription } from '@/lib/stripe'
+import { findActiveSubscription } from '@/lib/subscriptions'
 
-const cancelSubscriptionSchema = z.object({
-  subscriptionId: z.string(),
-})
+/** Desliga a renovação. O acesso continua até o fim do período pago. */
+async function handler(): Promise<NextResponse> {
+  const user = await getSessionUser()
+  if (!user) return errorResponse('Unauthorized', 401, 'UNAUTHORIZED')
+  const sub = await findActiveSubscription(user.id)
+  if (!sub) return errorResponse('Nenhuma assinatura ativa', 404, 'NOT_FOUND')
 
-export async function POST(request: Request) {
-  try {
-    const session = await auth()
-    if (!session?.user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
-
-    const body = await request.json()
-    const { subscriptionId } = cancelSubscriptionSchema.parse(body)
-
-    // Verify the subscription exists and belongs to the authenticated user
-    const dbSubscription = await prisma.subscription.findFirst({
-      where: { providerSubId: subscriptionId, provider: 'STRIPE' },
-    })
-
-    if (!dbSubscription) {
-      return NextResponse.json({ error: 'Subscription not found' }, { status: 404 })
-    }
-
-    if (
-      dbSubscription.userId !== session.user.id &&
-      !isAdmin(session.user.email)
-    ) {
-      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
-    }
-
-    // Cancel subscription at the provider
-    const subscription = await getStripe().subscriptions.cancel(subscriptionId)
-
-    // Reflect the new status in the DB
-    await prisma.subscription.update({
-      where: { id: dbSubscription.id },
-      data: { status: subscription.status },
-    })
-
-    return NextResponse.json({
-      success: true,
-      subscription,
-    })
-  } catch (error: any) {
-    console.error('Error canceling subscription:', error)
-    return NextResponse.json(
-      { error: error.message || 'Internal server error' },
-      { status: 500 }
-    )
+  if (sub.provider === 'STRIPE') {
+    await getStripe().subscriptions.update(sub.providerSubId, { cancel_at_period_end: true })
+    await syncStripeSubscription(sub.providerSubId)
+  } else if (sub.provider === 'MERCADOPAGO') {
+    await cancelMPSubscription(sub.providerSubId)
+    await syncMPSubscription(sub.providerSubId)
+  } else if (sub.provider === 'GOOGLE_PLAY' || sub.provider === 'APP_STORE') {
+    return errorResponse('Cancele a assinatura na loja do seu celular', 400, 'MANAGED_BY_STORE')
   }
+  return NextResponse.json({ success: true })
 }
+
+export const POST = withErrorHandler(handler)

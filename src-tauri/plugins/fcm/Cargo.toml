@@ -1,0 +1,22 @@
+[package]
+name = "tauri-plugin-fcm"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.77.2"
+authors = ["Payment Hub"]
+build = "build.rs"
+links = "tauri-plugin-fcm"
+description = "Tauri v2 Android plugin for Firebase Cloud Messaging"
+license = "MIT"
+
+[lib]
+name = "tauri_plugin_fcm"
+path = "src/lib.rs"
+
+[dependencies]
+serde = "1.0"
+tauri = "2.9"
+thiserror = "2"
+
+[build-dependencies]
+tauri-plugin = { version = "2.5", features = ["build"] }

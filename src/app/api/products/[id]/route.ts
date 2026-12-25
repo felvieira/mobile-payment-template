@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { getSessionUser } from '@/lib/auth'
+import { isAdmin } from '@/lib/auth/admin'
 import { prisma } from '@/lib/db'
 
 // GET /api/products/[id]
@@ -29,6 +31,9 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    if (!isAdmin((await getSessionUser())?.email)) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
     const { id } = await params
     const body = await request.json()
     const { name, description, price, currency, imageUrl, active, metadata } = body
@@ -59,6 +64,9 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    if (!isAdmin((await getSessionUser())?.email)) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
     const { id } = await params
     await prisma.product.delete({
       where: { id },

@@ -28,7 +28,7 @@ npm run secrets -- check exemplo-prod/STRIPE_SECRET_KEY shared/PLAY_STORE_SERVIC
 npm run secrets -- with STRIPE_SECRET_KEY=exemplo-prod/STRIPE_SECRET_KEY -- npm run dev
 ```
 
-Use um perfil por app e ambiente. Se dois apps usam a mesma chave de provedor **e** a mesma conta e escopo, mantenha uma única entrada em um perfil de conta e aponte ambos explicitamente para ela. Use referências por app para chave de webhook e para credenciais locais de banco, storage, OAuth, sessão, FCM e upload signing. Separe ambientes de teste e produção. O importador aceita `ABACATEPAY_API_KEY`, `ABACATE_PAY_API_KEY`, `ABACATEPAY_WEBHOOK_SECRET` `FIREBASE_ADMIN_SDK_JSON`, `FIREBASE_ADMIN_SA_JSON`, `MERCADO_PAGO_ACCESS_TOKEN` e `MERCADO_PAGO_WEBHOOK_SECRET` como aliases de origem. Use o perfil de produção para os aliases de chave PIX.
+Use um perfil por app e ambiente. Se dois apps usam a mesma chave de provedor **e** a mesma conta e escopo, mantenha uma única entrada em um perfil de conta e aponte ambos explicitamente para ela. Use referências por app para chave de webhook e para credenciais locais de banco, storage, OAuth, sessão, FCM e upload signing. Separe ambientes de teste e produção. O importador de segredos aceita `ABACATEPAY_API_KEY`, `ABACATE_PAY_API_KEY`, `ABACATEPAY_WEBHOOK_SECRET` `FIREBASE_ADMIN_SDK_JSON`, `FIREBASE_ADMIN_SA_JSON`, `MERCADO_PAGO_ACCESS_TOKEN` e `MERCADO_PAGO_WEBHOOK_SECRET` como aliases de origem. Use o perfil de produção para os aliases de chave PIX.
 
 Para provisionar um ambiente GitHub já criado, escolha o repositório de destino de forma explícita.
 
@@ -77,7 +77,7 @@ O ID indica aceitação pelo SES. Acompanhe entregas e bounces nos eventos do co
 2. Para Firebase no build Android, cadastre a identidade do app no Firebase, baixe o JSON de cliente e forneça-o como `FIREBASE_GOOGLE_SERVICES_JSON` no ambiente GitHub `android-signing`. Localmente, materialize o mesmo JSON com `npm run secrets -- firebase-file exemplo-prod/FIREBASE_GOOGLE_SERVICES_JSON com.exemplo.app firebase/google-services.json`. A preparação valida o pacote antes de copiar.
 3. Gere o keystore de upload por app usando [android-signing](../android-signing/README.md). No ambiente `android-signing`, cadastre `KEYSTORE_BASE64`, `KEY_ALIAS`, `KEYSTORE_PASSWORD` e `KEY_PASSWORD` quando diferente. O job monta os arquivos de assinatura durante a execução e verifica as assinaturas dos dois artefatos.
 4. Execute **Android Release** com `publish_internal=false` para obter APK e AAB. Depois de validar o APK no dispositivo e configurar o ambiente `play-release`, o mesmo workflow aceita enviar um rascunho à faixa interna.
-5. Para iterar localmente com SDK, Java 17 e Rust, rode `npm run tauri:android:init`, `node scripts/configure-android-project.js` e `npm run tauri:android:dev`. O template empacota ARM64 com target SDK 36 na CI.
+5. Para iterar localmente com SDK, Java 17 e Rust, rode `npm run tauri:android:init` e `npm run tauri:android:dev`. O template empacota ARM64 com target SDK 36 na CI.
 
 ## Replicar em apps existentes
 
@@ -93,4 +93,4 @@ Para o Compose local, com banco e MinIO saudáveis, rode `scripts/operations/bac
 
 ## Planos e cotas
 
-`consumeQuota(userId, feature, plans)`, em `src/lib/access`, resolve assinaturas ativas pelo `planId` e aplica o plano `free` por padrão. Cada app deve definir os IDs reais dos planos, nomes dos recursos e limites. Um valor inteiro limita operações por mês UTC, zero bloqueia, e `null` permite uso ilimitado. Chame no backend depois de autenticar e antes de executar o recurso. A operação incrementa o contador atomicamente e retorna `allowed`. Para operações que possam falhar ou ser repetidas, o app precisa de um fluxo transacional e idempotente específico para seu trabalho.
+`consumeQuota(userId, feature, plans)`, em `src/lib/access`, resolve assinaturas ativas pelo `planId` e aplica o plano `free` por padrão. Use as chaves `free`, `monthly` e `annual`, iguais para todos os provedores, e defina recursos e limites. Um valor inteiro limita operações por mês UTC, zero bloqueia, e `null` permite uso ilimitado. Chame no backend depois de autenticar e antes de executar o recurso. A operação incrementa o contador atomicamente e retorna `allowed`. Para operações que possam falhar ou ser repetidas, o app precisa de um fluxo transacional e idempotente específico para seu trabalho.

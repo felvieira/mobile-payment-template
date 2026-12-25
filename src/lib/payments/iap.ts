@@ -1,30 +1,60 @@
-// src/lib/payments/iap.ts
-// Client-side wrapper for Google Play IAP via tauri-plugin-iap.
-// Server validation lives at app/api/iap/validate-google-play/route.ts.
-// @tauri-apps/api will be available after Block 3 installs it.
+// Compra pela loja dentro do app. O servidor confirma tudo com o Google ou a Apple.
+import type { Purchase } from '@choochmeque/tauri-plugin-iap-api'
 
-export async function purchaseSubscription(productId: string): Promise<{ purchaseToken: string }> {
-  // Dynamic import avoids SSR crash when running in web mode
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { invoke } = await import('@tauri-apps/api/core' as any)
-  return (invoke as (cmd: string, args: unknown) => Promise<{ purchaseToken: string }>)(
-    'plugin:iap|purchase',
-    { productId }
-  )
-}
+export type Store = 'android' | 'ios'
+export interface StoreAccount { id: string; appAccountToken: string }
 
-export async function validateOnServer(
-  purchaseToken: string,
-  productId: string,
-  userId: string,
-  apiUrl: string,
-  packageName: string,
-): Promise<{ status: 'active' | 'expired'; expiresAt: string }> {
-  const res = await fetch(`${apiUrl}/api/iap/validate-google-play`, {
+async function validateOnServer(store: Store, purchase: Purchase): Promise<boolean> {
+  const [url, body] =
+    store === 'android'
+      ? ['/api/iap/validate-google-play', { purchaseToken: purchase.purchaseToken }]
+      : ['/api/iap/validate-app-store', { signedTransaction: purchase.jwsRepresentation }]
+  const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ purchaseToken, productId, packageName, userId }),
+    body: JSON.stringify(body),
   })
-  if (!res.ok) throw new Error(`IAP validation failed: ${res.status}`)
-  return res.json()
+  const data = await res.json()
+  if (!res.ok) throw new Error(data.error || 'Não foi possível confirmar a compra')
+  return data.status === 'active'
+}
+
+/** O ID da conta vai junto da compra para o servidor achar o dono mesmo se o app fechar no meio. */
+export async function buySubscription(store: Store, productId: string, account: StoreAccount): Promise<boolean> {
+  const { getProducts, purchase } = await import('@choochmeque/tauri-plugin-iap-api')
+  const { products } = await getProducts([productId], 'subs')
+  const product = products.find((item) => item.productId === productId)
+  if (!product) throw new Error('Plano indisponível na loja')
+  const result = await purchase(
+    productId,
+    'subs',
+    store === 'android'
+      ? { offerToken: product.subscriptionOfferDetails?.[0]?.offerToken, obfuscatedAccountId: account.id }
+      : { appAccountToken: account.appAccountToken }
+  )
+  return validateOnServer(store, result)
+}
+
+/** Recupera uma compra paga que não chegou ao servidor. */
+export async function restoreSubscription(store: Store): Promise<boolean> {
+  const { restorePurchases } = await import('@choochmeque/tauri-plugin-iap-api')
+  const { purchases } = await restorePurchases('subs')
+  for (const purchase of purchases) {
+    if (await validateOnServer(store, purchase)) return true
+  }
+  return false
+}
+
+/** Preço da loja, na moeda da conta. É o que a pessoa vai pagar de fato. */
+export async function getStorePrices(productIds: string[]): Promise<Record<string, string>> {
+  const { getProducts } = await import('@choochmeque/tauri-plugin-iap-api')
+  const { products } = await getProducts(productIds, 'subs')
+  return Object.fromEntries(
+    products.flatMap((product) => {
+      // A última fase é a recorrente; as anteriores são teste ou promoção.
+      const price =
+        product.subscriptionOfferDetails?.[0]?.pricingPhases.at(-1)?.formattedPrice ?? product.formattedPrice
+      return price ? [[product.productId, price]] : []
+    })
+  )
 }

@@ -9,12 +9,15 @@ Para novos clones, siga o [guia do starter](docs/starter-kit.md) para Docker, PW
 - **Web app** (Next.js 16 SSR): admin panel, checkout pages
 - **Android app** (Tauri 2): paywall with Google Play IAP, native notifications, deep links
 - **Payments**:
-  - Stripe (web — hosted checkout, subscription)
-  - MercadoPago (web — pre-approval)
-  - Abacate Pay PIX (web — transparent QR code)
-  - Google Play IAP (Android only — `tauri-plugin-iap`)
-- **Notifications**: Tauri local (`tauri-plugin-notification`) + FCM push (Firebase Admin)
-- **Auth**: NextAuth v5 with Google OAuth
+  - Stripe (web, hosted checkout, subscriptions and one-time orders)
+  - Mercado Pago (web, pre-approval subscriptions and one-time orders)
+  - AbacatePay PIX (web, transparent QR code, API v2)
+  - Google Play IAP (Android only, `tauri-plugin-iap`)
+  - App Store (iOS only, StoreKit 2 through the same plugin)
+- **iOS app** (Tauri 2): login and subscriptions, no push yet
+- **Reconciliation**: daily jobs for Stripe, Mercado Pago, Google Play and App Store plus a ledger of charges and refunds
+- **Notifications**: Tauri local + FCM push on Android
+- **Auth**: Auth.js v5 with Google, redirect on the web and native account picker in the apps
 - **CI/CD**: GitHub Actions builds signed APK/AAB and supports an explicit Play internal draft and web deploy
 
 ## Configure a new app
@@ -26,30 +29,25 @@ Follow the [starter guide](docs/starter-kit.md). Set the identity and public HTT
 | Feature | File(s) |
 |---------|---------|
 | Per-app config | `app.config.ts` |
-| Stripe adapter | `src/lib/stripe.ts` |
-| MercadoPago adapter | `src/lib/mercadopago/` |
-| Abacate PIX adapter | `src/lib/payments/abacate.ts` |
-| IAP client (Tauri) | `src/lib/payments/iap.ts` |
-| Stripe webhook | `src/app/api/payments/stripe/webhook/route.ts` |
-| MercadoPago webhook | `src/app/api/payments/mercadopago/webhook/route.ts` |
-| PIX create/check/webhook | `src/app/api/pix/` |
-| IAP validation | `src/app/api/iap/validate-google-play/route.ts` |
-| RTDN (Google Play realtime) | `src/app/api/iap/google-play-rtdn/route.ts` |
-| FCM push (server) | `src/lib/notifications/push.ts` |
-| Local notification (Tauri) | `src/lib/notifications/local.ts` |
-| Push send endpoint | `src/app/api/notifications/send/route.ts` |
-| Platform detection | `src/lib/platform.ts` |
-| Paywall page | `src/app/(mobile)/paywall/page.tsx` |
-| Status page | `src/app/(mobile)/status/page.tsx` |
-| Auth (NextAuth) | `src/lib/auth/index.ts` |
-| Prisma client | `src/lib/db.ts` |
-| Prisma schema | `prisma/schema.prisma` |
-| Tauri Rust source | `src-tauri/src/` |
-| Tauri config | `src-tauri/tauri.conf.json` |
-| Android CI | `.github/workflows/android-release.yml` |
-| Web deploy (Coolify) | `.github/workflows/deploy-web.yml` |
-| Keystore generator | `android-signing/generate-keystore.sh` |
-| Android project integration | `scripts/configure-android-project.js` |
+| Order status changes | `src/lib/orders.ts` |
+| Access check, plans and ledger | `src/lib/subscriptions.ts` |
+| Quotas per plan | `src/lib/access/index.ts` |
+| Stripe | `src/lib/stripe.ts` |
+| Mercado Pago | `src/lib/mercadopago/` |
+| AbacatePay PIX | `src/lib/abacatepay.ts` |
+| Google Play | `src/lib/google-play/index.ts`, client in `src/lib/payments/iap.ts` |
+| App Store | `src/lib/app-store/index.ts` |
+| Webhooks | `src/app/api/payments/*/webhook/`, `src/app/api/iap/google-play-rtdn/` |
+| Daily reconciliation | `src/app/api/cron/` |
+| Push | `src/lib/notifications/push.ts`, client in `src/components/native-bridge.tsx` |
+| Auth | `src/lib/auth/index.ts`, `src/components/google-sign-in.tsx` |
+| Paywall and status | `src/app/(mobile)/` |
+| Database | `prisma/schema.prisma`, `prisma.config.ts`, `src/lib/db.ts` |
+| Native plugins | `src-tauri/plugins/` |
+| Native config and permissions | `scripts/mobile-config.mjs` |
+| Integration tests | `tests/integration/` |
+| CI | `.github/workflows/` |
+| Upload keystore | `android-signing/generate-keystore.sh` |
 
 ## Prerequisites
 

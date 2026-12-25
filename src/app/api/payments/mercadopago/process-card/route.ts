@@ -2,9 +2,13 @@ import { NextRequest, NextResponse } from 'next/server'
 import { withErrorHandler, errorResponse } from '@/lib/api-middleware'
 import { createCardPayment } from '@/lib/mercadopago/payments'
 import { prisma } from '@/lib/db'
+import { checkRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function handler(req: NextRequest): Promise<NextResponse<any>> {
+  const rateLimit = await checkRateLimit(req, { ...RATE_LIMITS.payment, keyPrefix: 'mp-card' })
+  if (!rateLimit.allowed) return errorResponse('Taxa de requisições excedida', 429, 'RATE_LIMIT_EXCEEDED')
+
   const body = await req.json()
   const { token, installments, paymentMethodId, issuerId, productId,
           customerEmail, customerName, customerTaxId } = body
@@ -14,7 +18,7 @@ async function handler(req: NextRequest): Promise<NextResponse<any>> {
   }
 
   const product = await prisma.product.findUnique({ where: { id: productId } })
-  if (!product) return errorResponse('Product not found', 404, 'NOT_FOUND')
+  if (!product?.active) return errorResponse('Product not found', 404, 'NOT_FOUND')
 
   const order = await prisma.order.create({
     data: {

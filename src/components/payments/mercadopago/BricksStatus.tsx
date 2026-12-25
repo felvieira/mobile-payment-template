@@ -1,5 +1,6 @@
 'use client'
-import { initMercadoPago, StatusScreen } from '@mercadopago/sdk-react'
+import { StatusScreen } from '@mercadopago/sdk-react'
+import { ensureMercadoPago } from './init'
 
 interface Props {
   publicKey: string
@@ -9,13 +10,8 @@ interface Props {
   onError?: (err: any) => void
 }
 
-let mpInitialized = false
-
 export function BricksStatus({ publicKey, paymentId, onReady, onError }: Props) {
-  if (!mpInitialized && publicKey) {
-    initMercadoPago(publicKey, { locale: 'pt-BR' })
-    mpInitialized = true
-  }
+  ensureMercadoPago(publicKey)
 
   return (
     <StatusScreen

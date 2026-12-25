@@ -60,8 +60,17 @@ export default function CheckoutPage({ params }: { params: Promise<{ productId: 
   const [processingPayment, setProcessingPayment] = useState(false)
 
   useEffect(() => {
-    fetchProduct()
-  }, [productId])
+    fetch(`/api/products/${productId}`)
+      .then(async (res) => {
+        if (!res.ok) throw new Error('Produto não encontrado')
+        setProduct(await res.json())
+        setLoading(false)
+      })
+      .catch((error) => {
+        console.error('Erro ao buscar produto:', error)
+        router.push('/')
+      })
+  }, [productId, router])
 
   // PIX polling
   useEffect(() => {
@@ -83,23 +92,6 @@ export default function CheckoutPage({ params }: { params: Promise<{ productId: 
 
     return () => clearInterval(interval)
   }, [pixPayment, pixStatus, router])
-
-  async function fetchProduct() {
-    try {
-      const res = await fetch(`/api/products/${productId}`)
-      if (!res.ok) {
-        router.push('/')
-        return
-      }
-      const data = await res.json()
-      setProduct(data)
-    } catch (error) {
-      console.error('Erro ao buscar produto:', error)
-      router.push('/')
-    } finally {
-      setLoading(false)
-    }
-  }
 
   function formatPrice(cents: number, currency: string) {
     return new Intl.NumberFormat('pt-BR', {

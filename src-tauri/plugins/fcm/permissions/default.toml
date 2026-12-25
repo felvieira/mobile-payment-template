@@ -1,0 +1,9 @@
+[default]
+description = "Default permissions for the FCM plugin"
+permissions = [
+    "allow-get-token",
+    "allow-delete-token",
+    "allow-get-launch-url",
+    "allow-register-listener",
+    "allow-remove-listener",
+]

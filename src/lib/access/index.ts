@@ -1,20 +1,14 @@
 import { prisma } from '@/lib/db'
+import { findActiveSubscription } from '@/lib/subscriptions'
 
 export type PlanLimits = Record<string, number | null>
 export type Plans = Record<string, PlanLimits>
 
-/** Configure product IDs and feature limits in the app that consumes this starter. */
+/** `plans` usa as chaves free, monthly e annual, iguais para todos os provedores. */
 export async function consumeQuota(userId: string, feature: string, plans: Plans) {
   if (!userId || !feature || !plans.free) throw new Error('Usuário, recurso e plano gratuito são obrigatórios')
   const now = new Date()
-  const subscription = await prisma.subscription.findFirst({
-    where: {
-      userId,
-      status: { in: ['active', 'trialing'] },
-      OR: [{ currentPeriodEnd: null }, { currentPeriodEnd: { gt: now } }],
-    },
-    orderBy: { createdAt: 'desc' },
-  })
+  const subscription = await findActiveSubscription(userId)
   const plan = subscription && plans[subscription.planId] ? subscription.planId : 'free'
   const limit = plans[plan][feature]
   if (limit === undefined || (limit !== null && (!Number.isSafeInteger(limit) || limit < 0))) {

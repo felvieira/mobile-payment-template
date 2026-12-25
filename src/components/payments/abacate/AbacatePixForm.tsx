@@ -88,10 +88,10 @@ export function AbacatePixForm({ productId, onSuccess, onError, showSimulateButt
     if (!pix) return
     setSimulating(true)
     try {
-      const res = await fetch('/api/payments/abacatepay/simulate', {
+      const res = await fetch('/api/payments/pix/simulate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pixQrCodeId: pix.pixId }),
+        body: JSON.stringify({ pixId: pix.pixId }),
       })
       const data = await res.json()
       if (!res.ok) {

@@ -2,12 +2,11 @@
 // PAYMENT PROVIDER - BASE INTERFACE
 // ============================================
 
-import { Order, Product } from '@prisma/client'
+import { Order, Product } from '@/generated/prisma/client'
 import {
   PaymentProvider as ProviderType,
   PaymentMethod,
   PaymentResult,
-  WebhookResult,
 } from '@/types'
 
 /**
@@ -22,14 +21,6 @@ import {
  *
  *   async createPayment(order, product, customerInfo) {
  *     // PayPal-specific implementation
- *   }
- *
- *   async handleWebhook(payload, signature) {
- *     // PayPal webhook handling
- *   }
- *
- *   validateWebhookSignature(signature, payload) {
- *     // PayPal signature validation
  *   }
  * }
  *
@@ -62,39 +53,6 @@ export interface IPaymentProvider {
     product: Product | null,
     customerInfo: CustomerInfo
   ): Promise<PaymentResult>
-
-  /**
-   * Handle incoming webhook from the provider
-   */
-  handleWebhook(
-    payload: string | object,
-    signature?: string,
-    headers?: Record<string, string>
-  ): Promise<WebhookResult>
-
-  /**
-   * Validate webhook signature (security)
-   */
-  validateWebhookSignature(
-    signature: string,
-    payload: string
-  ): boolean
-
-  /**
-   * Check payment status (for polling-based providers like PIX)
-   */
-  checkPaymentStatus?(orderId: string): Promise<{
-    status: 'PENDING' | 'PAID' | 'FAILED' | 'EXPIRED'
-    paidAt?: Date
-  }>
-
-  /**
-   * Refund a payment (optional)
-   */
-  refundPayment?(orderId: string, amount?: number): Promise<{
-    success: boolean
-    refundId?: string
-  }>
 }
 
 /**
@@ -105,12 +63,4 @@ export interface CustomerInfo {
   name?: string
   taxId?: string // CPF/CNPJ
   phone?: string
-}
-
-/**
- * Configuration for building webhook URLs
- */
-export interface WebhookConfig {
-  baseUrl: string
-  secret?: string
 }

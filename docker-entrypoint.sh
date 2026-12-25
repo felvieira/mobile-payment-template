@@ -2,7 +2,7 @@
 set -e
 
 echo "Running Prisma migrations..."
-node node_modules/prisma/build/index.js migrate deploy
+(cd migrate && node node_modules/prisma/build/index.js migrate deploy)
 
 echo "Starting server..."
 exec node server.js

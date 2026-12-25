@@ -59,6 +59,7 @@ export const PROVIDER_LABELS: Record<PaymentProvider, string> = {
   MERCADOPAGO: 'Mercado Pago',
   ABACATEPAY: 'PIX (Abacate Pay)',
   GOOGLE_PLAY: 'Google Play',
+  APP_STORE: 'App Store',
 }
 
 /**

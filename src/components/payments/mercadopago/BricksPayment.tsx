@@ -1,5 +1,6 @@
 'use client'
-import { initMercadoPago, Payment } from '@mercadopago/sdk-react'
+import { Payment } from '@mercadopago/sdk-react'
+import { ensureMercadoPago } from './init'
 
 interface Props {
   publicKey: string
@@ -12,13 +13,8 @@ interface Props {
   onReady?: () => void
 }
 
-let mpInitialized = false
-
 export function BricksPayment({ publicKey, preferenceId, amount, onSubmit, onError, onReady }: Props) {
-  if (!mpInitialized && publicKey) {
-    initMercadoPago(publicKey, { locale: 'pt-BR' })
-    mpInitialized = true
-  }
+  ensureMercadoPago(publicKey)
 
   return (
     <Payment

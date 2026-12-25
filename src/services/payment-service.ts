@@ -3,13 +3,12 @@
 // ============================================
 
 import { prisma } from '@/lib/db'
-import { PaymentMethod as PrismaPaymentMethod, PaymentProvider as PrismaPaymentProvider } from '@prisma/client'
+import { Prisma, PaymentMethod as PrismaPaymentMethod } from '@/generated/prisma/client'
 import {
   paymentProviderRegistry,
   stripeProvider,
   mercadoPagoProvider,
   abacatePayProvider,
-  googlePlayProvider,
 } from '@/lib/payment-providers'
 import {
   CreatePaymentInput,
@@ -17,7 +16,6 @@ import {
   PaymentResult,
   PaymentError,
   PaymentProvider,
-  WebhookResult,
 } from '@/types'
 import { validateCreatePaymentInput } from '@/utils'
 import { ORDER_STATUS, PAYMENT_PROVIDERS } from '@/constants'
@@ -26,16 +24,12 @@ import { ORDER_STATUS, PAYMENT_PROVIDERS } from '@/constants'
 paymentProviderRegistry.register(stripeProvider)
 paymentProviderRegistry.register(mercadoPagoProvider)
 paymentProviderRegistry.register(abacatePayProvider)
-paymentProviderRegistry.register(googlePlayProvider)
 
 /**
  * Payment Service - Central business logic for payments
  *
  * This service handles:
  * - Creating payments with any registered provider
- * - Processing webhooks
- * - Checking payment status
- * - Managing payment lifecycle
  */
 export class PaymentService {
   /**
@@ -93,7 +87,7 @@ export class PaymentService {
         status: ORDER_STATUS.PENDING,
         paymentMethod,
         paymentProvider: providerName,
-        metadata: input.metadata as any,
+        metadata: input.metadata as Prisma.InputJsonValue,
       },
     })
 
@@ -132,7 +126,7 @@ export class PaymentService {
           providerTxId: result.pixId || result.preferenceId || 'pending',
           status: ORDER_STATUS.PENDING,
           amount: order.amount,
-          rawResponse: result as any,
+          rawResponse: { ...result },
         },
       })
 
@@ -253,7 +247,7 @@ export class PaymentService {
           providerTxId: result.pixId || result.preferenceId || 'pending',
           status: ORDER_STATUS.PENDING,
           amount: order.amount,
-          rawResponse: result as any,
+          rawResponse: { ...result },
         },
       })
 
@@ -284,132 +278,6 @@ export class PaymentService {
         error
       )
     }
-  }
-
-  /**
-   * Process a webhook from any provider
-   */
-  async processWebhook(
-    providerName: PaymentProvider,
-    payload: string | object,
-    signature?: string,
-    headers?: Record<string, string>
-  ): Promise<WebhookResult> {
-    const provider = paymentProviderRegistry.get(providerName)
-
-    // Process webhook through provider
-    const result = await provider.handleWebhook(payload, signature, headers)
-
-    if (!result.success) {
-      return result
-    }
-
-    // Update order if status changed
-    if (result.orderId && result.newStatus) {
-      const order = await prisma.order.findUnique({
-        where: { id: result.orderId },
-      })
-
-      if (!order) {
-        return {
-          success: false,
-          error: 'Pedido não encontrado',
-        }
-      }
-
-      // Check idempotency - don't update if already in final state
-      if (order.status === 'PAID' && result.newStatus === 'PAID') {
-        return {
-          success: true,
-          message: 'Pagamento já confirmado anteriormente',
-        }
-      }
-
-      // Update order
-      await prisma.order.update({
-        where: { id: order.id },
-        data: {
-          status: result.newStatus,
-          paidAt: result.newStatus === 'PAID' ? new Date() : undefined,
-        },
-      })
-
-      // Create transaction record
-      await prisma.transaction.create({
-        data: {
-          orderId: order.id,
-          provider: providerName,
-          providerTxId: `webhook-${Date.now()}`,
-          status: result.newStatus,
-          amount: order.amount,
-          rawResponse: typeof payload === 'string' ? JSON.parse(payload) : payload,
-        },
-      })
-    }
-
-    return result
-  }
-
-  /**
-   * Check payment status (for polling-based providers)
-   */
-  async checkPaymentStatus(orderId: string): Promise<{
-    orderId: string
-    status: string
-    paidAt?: Date
-  }> {
-    const order = await prisma.order.findUnique({
-      where: { id: orderId },
-    })
-
-    if (!order) {
-      throw new PaymentError('Pedido não encontrado', 'ORDER_NOT_FOUND')
-    }
-
-    return {
-      orderId: order.id,
-      status: order.status,
-      paidAt: order.paidAt || undefined,
-    }
-  }
-
-  /**
-   * Simulate payment (development only)
-   */
-  async simulatePayment(
-    providerName: PaymentProvider,
-    orderId: string
-  ): Promise<void> {
-    if (process.env.NODE_ENV === 'production') {
-      throw new PaymentError(
-        'Simulação não permitida em produção',
-        'CONFIGURATION_ERROR'
-      )
-    }
-
-    const order = await prisma.order.findUnique({
-      where: { id: orderId },
-    })
-
-    if (!order) {
-      throw new PaymentError('Pedido não encontrado', 'ORDER_NOT_FOUND')
-    }
-
-    // For PIX, use the provider's simulation
-    if (providerName === 'ABACATEPAY' && order.providerPaymentId) {
-      const provider = paymentProviderRegistry.get('ABACATEPAY') as any
-      await provider.simulatePayment(order.providerPaymentId)
-      return
-    }
-
-    // For other providers, directly update the order
-    await prisma.order.update({
-      where: { id: orderId },
-      data: {
-        status: ORDER_STATUS.PAID,
-        paidAt: new Date(),
-      },
-    })
   }
 
   /**

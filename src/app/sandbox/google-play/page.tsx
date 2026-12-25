@@ -58,18 +58,18 @@ export default function GooglePlaySandboxPage() {
                   {
                     num: 2,
                     title: 'Criar app no Play Console',
-                    desc: 'No Play Console, clique em "Criar app". Defina o package name (deve ser único globalmente, ex: com.suaempresa.seuapp). Esse package name vai ser usado em GOOGLE_PLAY_PACKAGE_NAME e no app.config.ts do Tauri.',
+                    desc: 'No Play Console, clique em "Criar app". Defina o package name (deve ser único globalmente, ex: com.suaempresa.seuapp). Use o mesmo valor em packageName, no app.config.ts.',
                     href: 'https://play.google.com/console',
                     type: 'per-app',
-                    copy: 'GOOGLE_PLAY_PACKAGE_NAME=com.suaempresa.seuapp',
+                    copy: "packageName: 'com.suaempresa.seuapp'",
                   },
                   {
                     num: 3,
                     title: 'Criar produtos de assinatura',
-                    desc: 'No app criado, vá em Monetização → Assinaturas. Crie produtos com IDs que match com NEXT_PUBLIC_GOOGLE_PLAY_PRODUCT_ID e _ANNUAL_PRODUCT_ID.',
+                    desc: 'No app criado, vá em Monetização → Assinaturas. Use os mesmos IDs em iap, no app.config.ts.',
                     href: 'https://play.google.com/console',
                     type: 'per-app',
-                    copy: 'NEXT_PUBLIC_GOOGLE_PLAY_PRODUCT_ID=app_premium_monthly\nNEXT_PUBLIC_GOOGLE_PLAY_ANNUAL_PRODUCT_ID=app_premium_annual',
+                    copy: "monthlyProductId: 'premium_monthly'\nannualProductId: 'premium_annual'",
                     bullets: [
                       'Cada produto: ID, descrição, períodos de cobrança',
                       'Marque como "Ativo" pra ficar disponível',
@@ -146,7 +146,7 @@ export default function GooglePlaySandboxPage() {
                     href: 'https://play.google.com/console',
                     type: 'per-app',
                     bullets: [
-                      'Configure keystore conforme docs em setup-apk-iap-guide/',
+                      'Gere a keystore conforme android-signing/README.md',
                       'app.config.ts com packageName igual ao Play Console',
                       'Versionamento (versionCode incrementa a cada upload)',
                     ],
@@ -173,7 +173,6 @@ export default function GooglePlaySandboxPage() {
                   { label: 'Docs Play Billing', href: 'https://developer.android.com/google/play/billing' },
                   { label: 'RTDN Reference', href: 'https://developer.android.com/google/play/billing/rtdn-reference' },
                   { label: 'Service Account API access', href: 'https://developers.google.com/android-publisher/getting_started' },
-                  { label: 'Tauri Setup Guide', href: 'https://github.com/felvieira/mobile-payment-template/tree/main/setup-apk-iap-guide' },
                 ]}
               />
             </CardContent>
@@ -190,9 +189,8 @@ export default function GooglePlaySandboxPage() {
               <div className="space-y-1">
                 <code className="text-xs font-mono bg-muted px-2 py-1 rounded">POST /api/iap/validate-google-play</code>
                 <p className="text-muted-foreground">
-                  Recebe purchaseToken e productId do cliente Tauri. Valida via Google Play Developer API e cria/atualiza Subscription no DB.
+                  Recebe o purchaseToken do app. Valida via Google Play Developer API e cria/atualiza Subscription no DB.
                 </p>
-                <p className="text-xs text-muted-foreground">CORS habilitado pra Tauri.</p>
               </div>
               <div className="space-y-1">
                 <code className="text-xs font-mono bg-muted px-2 py-1 rounded">POST /api/iap/google-play-rtdn?secret=xxx</code>
@@ -203,7 +201,7 @@ export default function GooglePlaySandboxPage() {
               <div className="space-y-1">
                 <code className="text-xs font-mono bg-muted px-2 py-1 rounded">POST /api/cron/reconcile-google-play</code>
                 <p className="text-muted-foreground">
-                  Reconciliação diária. Lista todas as subscriptions Google Play, valida cada uma contra o Play API e corrige drift. Aceita ?dryRun=1 e ?limit=N. Auth: Bearer CRON_SECRET.
+                  Reconciliação diária. Lista todas as subscriptions Google Play, valida cada uma contra o Play API e corrige drift. Auth: Bearer CRON_SECRET.
                 </p>
               </div>
             </CardContent>
@@ -222,11 +220,11 @@ export default function GooglePlaySandboxPage() {
               <div>
                 <h3 className="font-semibold mb-2">Fluxo completo</h3>
                 <ol className="list-decimal list-inside space-y-1 text-muted-foreground">
-                  <li>Usuário toca em "Assinar" no app Android</li>
+                  <li>Usuário toca em &quot;Assinar&quot; no app Android</li>
                   <li>Cliente Tauri invoca o plugin de billing → mostra UI nativa do Google Play</li>
                   <li>Usuário confirma a compra</li>
-                  <li>Plugin retorna purchaseToken + autoRenewing</li>
-                  <li>App POST <code>/api/iap/validate-google-play</code> com esses dados</li>
+                  <li>Plugin retorna o purchaseToken</li>
+                  <li>App POST <code>/api/iap/validate-google-play</code> com o token</li>
                   <li>Backend valida via androidpublisher API e grava no DB</li>
                   <li>Pub/Sub vai mandar RTDN também (paralelo) — ambos são idempotentes</li>
                 </ol>
@@ -234,23 +232,13 @@ export default function GooglePlaySandboxPage() {
               <div>
                 <h3 className="font-semibold mb-2">Exemplo de código no cliente</h3>
                 <pre className="bg-muted p-3 rounded text-xs overflow-auto">
-{`// Após compra bem-sucedida no plugin de billing Tauri:
-await fetch('https://seu-dominio.com/api/iap/validate-google-play', {
-  method: 'POST',
-  headers: {
-    'Content-Type': 'application/json',
-    Authorization: \`Bearer \${userToken}\`,
-  },
-  body: JSON.stringify({
-    productId: 'app_premium_monthly',
-    purchaseToken: purchase.purchaseToken,
-    autoRenewing: purchase.autoRenewing,
-  }),
-})`}
+{`import { buySubscription } from '@/lib/payments/iap'
+
+const ativa = await buySubscription('android', APP_CONFIG.iap.monthlyProductId, account)`}
                 </pre>
               </div>
               <p className="text-xs text-muted-foreground">
-                Para detalhes do plugin Tauri e build do APK, veja o diretório <code>setup-apk-iap-guide/</code> na raiz do repo.
+                Para detalhes do plugin e do build, veja <code>docs/ai/04-iap-google-play.md</code>.
               </p>
             </CardContent>
           </Card>
