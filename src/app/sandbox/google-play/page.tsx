@@ -234,7 +234,7 @@ export default function GooglePlaySandboxPage() {
                 <pre className="bg-muted p-3 rounded text-xs overflow-auto">
 {`import { buySubscription } from '@/lib/payments/iap'
 
-const ativa = await buySubscription(APP_CONFIG.iap.monthlyProductId, user.id)`}
+const ativa = await buySubscription('android', APP_CONFIG.iap.monthlyProductId, account)`}
                 </pre>
               </div>
               <p className="text-xs text-muted-foreground">

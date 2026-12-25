@@ -49,35 +49,25 @@ const methodConfig = {
 
 export default function HistoryPage() {
   const [orders, setOrders] = useState<Order[]>([])
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [emailFilter, setEmailFilter] = useState('')
   const [searchEmail, setSearchEmail] = useState('')
 
-  const fetchOrders = async (email?: string) => {
-    setLoading(true)
-    try {
-      const url = email
-        ? `/api/orders?email=${encodeURIComponent(email)}`
-        : '/api/orders'
-      const response = await fetch(url)
-      if (response.ok) {
-        const data = await response.json()
-        setOrders(data)
-      }
-    } catch (error) {
-      console.error('Erro ao buscar pedidos:', error)
-    } finally {
-      setLoading(false)
-    }
-  }
-
+  // Buscar de novo é só trocar o filtro; loading liga no clique e desliga aqui.
   useEffect(() => {
-    fetchOrders()
-  }, [])
+    const query = searchEmail ? `?email=${encodeURIComponent(searchEmail)}` : ''
+    fetch(`/api/orders${query}`)
+      .then(async (res) => {
+        if (res.ok) setOrders(await res.json())
+      })
+      .catch((error) => console.error('Erro ao buscar pedidos:', error))
+      .finally(() => setLoading(false))
+  }, [searchEmail])
 
-  const handleSearch = () => {
-    setSearchEmail(emailFilter)
-    fetchOrders(emailFilter)
+  const search = (email: string) => {
+    if (email === searchEmail) return
+    setLoading(true)
+    setSearchEmail(email)
   }
 
   const formatDate = (dateString: string) => {
@@ -126,9 +116,9 @@ export default function HistoryPage() {
                 placeholder="seu@email.com"
                 value={emailFilter}
                 onChange={(e) => setEmailFilter(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
+                onKeyDown={(e) => e.key === 'Enter' && search(emailFilter)}
               />
-              <Button onClick={handleSearch} disabled={loading}>
+              <Button onClick={() => search(emailFilter)} disabled={loading}>
                 {loading ? 'Buscando...' : 'Buscar'}
               </Button>
               {searchEmail && (
@@ -136,8 +126,7 @@ export default function HistoryPage() {
                   variant="outline"
                   onClick={() => {
                     setEmailFilter('')
-                    setSearchEmail('')
-                    fetchOrders()
+                    search('')
                   }}
                 >
                   Limpar

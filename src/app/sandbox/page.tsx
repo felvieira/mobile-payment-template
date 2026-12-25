@@ -75,7 +75,7 @@ export default function SandboxPage() {
         <p className="text-muted-foreground mt-2">
           Teste todos os gateways de pagamento disponíveis neste template.
           Cada gateway tem uma página de sandbox com dados de teste, componentes funcionais
-          e <strong>aba "📘 Setup" com passo a passo completo de como criar conta, pegar credenciais e configurar webhook</strong>.
+          e <strong>aba &quot;📘 Setup&quot; com passo a passo completo de como criar conta, pegar credenciais e configurar webhook</strong>.
         </p>
       </div>
 

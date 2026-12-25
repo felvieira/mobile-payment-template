@@ -1,6 +1,6 @@
 # Google Play
 
-1. O app chama `buySubscription(productId, userId)`, que envia o ID do usuário como `obfuscatedAccountId`.
+1. O app chama `buySubscription('android', productId, account)`, que envia o ID do usuário como `obfuscatedAccountId`.
 2. O Google devolve o `purchaseToken` e o app o envia para `POST /api/iap/validate-google-play`.
 3. `syncPlaySubscription` consulta `purchases.subscriptionsv2`, grava a assinatura, confirma a compra e registra o pedido no livro.
 

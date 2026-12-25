@@ -18,8 +18,8 @@ async function handler(): Promise<NextResponse> {
   } else if (sub.provider === 'MERCADOPAGO') {
     await cancelMPSubscription(sub.providerSubId)
     await syncMPSubscription(sub.providerSubId)
-  } else if (sub.provider === 'GOOGLE_PLAY') {
-    return errorResponse('Cancele a assinatura na Google Play', 400, 'MANAGED_BY_STORE')
+  } else if (sub.provider === 'GOOGLE_PLAY' || sub.provider === 'APP_STORE') {
+    return errorResponse('Cancele a assinatura na loja do seu celular', 400, 'MANAGED_BY_STORE')
   }
   return NextResponse.json({ success: true })
 }

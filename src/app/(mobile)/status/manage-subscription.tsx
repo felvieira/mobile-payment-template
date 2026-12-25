@@ -5,14 +5,18 @@ import { Button } from '@/components/ui/button'
 import type { PaymentProvider } from '@/types'
 import { APP_CONFIG } from '../../../../app.config'
 
-const PLAY_URL = `https://play.google.com/store/account/subscriptions?package=${APP_CONFIG.packageName}`
+const STORE_URLS: Partial<Record<PaymentProvider, string>> = {
+  GOOGLE_PLAY: `https://play.google.com/store/account/subscriptions?package=${APP_CONFIG.packageName}`,
+  APP_STORE: 'https://apps.apple.com/account/subscriptions',
+}
 
 export function ManageSubscription({ provider }: { provider: PaymentProvider }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  if (provider === 'GOOGLE_PLAY') {
-    return <Button asChild variant="outline" className="w-full"><a href={PLAY_URL}>Gerenciar na Google Play</a></Button>
+  const storeUrl = STORE_URLS[provider]
+  if (storeUrl) {
+    return <Button asChild variant="outline" className="w-full"><a href={storeUrl}>Gerenciar na loja</a></Button>
   }
 
   async function cancel() {

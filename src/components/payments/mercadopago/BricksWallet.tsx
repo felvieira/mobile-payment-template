@@ -1,18 +1,14 @@
 'use client'
-import { initMercadoPago, Wallet } from '@mercadopago/sdk-react'
+import { Wallet } from '@mercadopago/sdk-react'
+import { ensureMercadoPago } from './init'
 
 interface Props {
   publicKey: string
   preferenceId: string
 }
 
-let mpInitialized = false
-
 export function BricksWallet({ publicKey, preferenceId }: Props) {
-  if (!mpInitialized && publicKey) {
-    initMercadoPago(publicKey, { locale: 'pt-BR' })
-    mpInitialized = true
-  }
+  ensureMercadoPago(publicKey)
 
   return (
     <Wallet

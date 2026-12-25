@@ -13,8 +13,9 @@ Para novos clones, siga o [guia do starter](docs/starter-kit.md) para Docker, PW
   - Mercado Pago (web, pre-approval subscriptions and one-time orders)
   - AbacatePay PIX (web, transparent QR code, API v2)
   - Google Play IAP (Android only, `tauri-plugin-iap`)
-- **iOS app** (Tauri 2): login and content only, no purchases yet
-- **Reconciliation**: daily Stripe and Google Play jobs plus a ledger of charges and refunds
+  - App Store (iOS only, StoreKit 2 through the same plugin)
+- **iOS app** (Tauri 2): login and subscriptions, no push yet
+- **Reconciliation**: daily jobs for Stripe, Mercado Pago, Google Play and App Store plus a ledger of charges and refunds
 - **Notifications**: Tauri local + FCM push on Android
 - **Auth**: Auth.js v5 with Google, redirect on the web and native account picker in the apps
 - **CI/CD**: GitHub Actions builds signed APK/AAB and supports an explicit Play internal draft and web deploy
@@ -35,6 +36,7 @@ Follow the [starter guide](docs/starter-kit.md). Set the identity and public HTT
 | Mercado Pago | `src/lib/mercadopago/` |
 | AbacatePay PIX | `src/lib/abacatepay.ts` |
 | Google Play | `src/lib/google-play/index.ts`, client in `src/lib/payments/iap.ts` |
+| App Store | `src/lib/app-store/index.ts` |
 | Webhooks | `src/app/api/payments/*/webhook/`, `src/app/api/iap/google-play-rtdn/` |
 | Daily reconciliation | `src/app/api/cron/` |
 | Push | `src/lib/notifications/push.ts`, client in `src/components/native-bridge.tsx` |

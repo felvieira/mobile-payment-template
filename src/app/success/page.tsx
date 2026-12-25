@@ -30,29 +30,15 @@ function SuccessContent() {
   const status = searchParams.get('status')
 
   const [order, setOrder] = useState<Order | null>(null)
-  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    if (orderId) {
-      fetchOrder(orderId)
-    } else {
-      setLoading(false)
-    }
+    if (!orderId) return
+    fetch(`/api/orders/${orderId}`)
+      .then(async (res) => {
+        if (res.ok) setOrder(await res.json())
+      })
+      .catch((error) => console.error('Erro ao buscar pedido:', error))
   }, [orderId])
-
-  async function fetchOrder(id: string) {
-    try {
-      const res = await fetch(`/api/orders/${id}`)
-      if (res.ok) {
-        const data = await res.json()
-        setOrder(data)
-      }
-    } catch (error) {
-      console.error('Erro ao buscar pedido:', error)
-    } finally {
-      setLoading(false)
-    }
-  }
 
   function formatPrice(cents: number, currency: string) {
     return new Intl.NumberFormat('pt-BR', {

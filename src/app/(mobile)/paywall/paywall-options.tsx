@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { GoogleSignIn } from '@/components/google-sign-in'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { buySubscription, restoreSubscription } from '@/lib/payments/iap'
+import { buySubscription, getStorePrices, restoreSubscription, type StoreAccount } from '@/lib/payments/iap'
 import { getPlatform } from '@/lib/platform'
 import { formatCurrency } from '@/utils/formatters'
 import { APP_CONFIG } from '../../../../app.config'
@@ -17,6 +17,11 @@ const PLANS: { id: Plan; label: string; period: string }[] = [
   { id: 'annual', label: 'Anual', period: 'ano' },
 ]
 
+const PRODUCT_IDS: Record<Plan, string> = {
+  monthly: APP_CONFIG.iap.monthlyProductId,
+  annual: APP_CONFIG.iap.annualProductId,
+}
+
 async function post<T>(url: string, body?: unknown): Promise<T> {
   const res = await fetch(url, {
     method: 'POST',
@@ -28,14 +33,21 @@ async function post<T>(url: string, body?: unknown): Promise<T> {
   return data
 }
 
-export function PaywallOptions({ userId }: { userId?: string }) {
+export function PaywallOptions({ account }: { account?: StoreAccount }) {
   const [platform, setPlatform] = useState<Awaited<ReturnType<typeof getPlatform>>>()
   const [plan, setPlan] = useState<Plan>('annual')
   const [pix, setPix] = useState<Pix>()
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
 
+  const [storePrices, setStorePrices] = useState<Record<string, string>>({})
+  const store = platform === 'android' || platform === 'ios' ? platform : undefined
+
   useEffect(() => { getPlatform().then(setPlatform) }, [])
+
+  useEffect(() => {
+    if (store) getStorePrices(Object.values(PRODUCT_IDS)).then(setStorePrices).catch(() => setMessage('Não foi possível carregar os preços da loja.'))
+  }, [store])
 
   useEffect(() => {
     if (!pix) return
@@ -71,22 +83,11 @@ export function PaywallOptions({ userId }: { userId?: string }) {
       window.location.assign(url)
     })
 
-  const finishPlay = (action: () => Promise<boolean>, pending: string) =>
+  const finishStore = (action: () => Promise<boolean>, pending: string) =>
     run(async () => {
       if (await action()) window.location.assign('/status')
       else setMessage(pending)
     })
-
-  const productId = plan === 'annual' ? APP_CONFIG.iap.annualProductId : APP_CONFIG.iap.monthlyProductId
-
-  if (platform === 'ios') {
-    // A Apple não permite preço nem convite para pagar conteúdo digital fora da App Store.
-    return (
-      <main className="mx-auto min-h-screen max-w-md p-6">
-        <p>Os recursos Premium ainda não estão disponíveis no app para iPhone.</p>
-      </main>
-    )
-  }
 
   return (
     <main className="mx-auto min-h-screen max-w-md p-6">
@@ -103,13 +104,13 @@ export function PaywallOptions({ userId }: { userId?: string }) {
                 <input type="radio" name="plan" value={id} checked={plan === id} onChange={() => setPlan(id)} className="sr-only" />
                 <span className="block font-medium">{label}</span>
                 <span className="text-sm text-muted-foreground">
-                  {formatCurrency(APP_CONFIG.pricing[id] * 100)} / {period}
+                  {store ? storePrices[PRODUCT_IDS[id]] ?? '...' : formatCurrency(APP_CONFIG.pricing[id] * 100)} / {period}
                 </span>
               </label>
             ))}
           </fieldset>
 
-          {!userId ? (
+          {!account ? (
             <GoogleSignIn callbackUrl="/paywall" />
           ) : pix ? (
             <div className="space-y-3 text-center">
@@ -125,17 +126,17 @@ export function PaywallOptions({ userId }: { userId?: string }) {
                 Vence às {new Date(pix.expiresAt).toLocaleTimeString('pt-BR', { timeStyle: 'short' })}. A confirmação aparece aqui.
               </p>
             </div>
-          ) : platform === 'android' ? (
+          ) : store ? (
             <div className="space-y-2">
-              <Button className="w-full" disabled={busy} onClick={() => finishPlay(
-                () => buySubscription(productId, userId),
-                'Pagamento em análise. O acesso é liberado quando o Google confirmar.'
+              <Button className="w-full" disabled={busy} onClick={() => finishStore(
+                () => buySubscription(store, PRODUCT_IDS[plan], account),
+                'Pagamento em análise. O acesso é liberado quando a loja confirmar.'
               )}>
-                Assinar pela Google Play
+                {store === 'ios' ? 'Assinar pela App Store' : 'Assinar pela Google Play'}
               </Button>
-              <Button className="w-full" variant="ghost" disabled={busy} onClick={() => finishPlay(
-                restoreSubscription,
-                'Nenhuma assinatura encontrada nesta conta Google.'
+              <Button className="w-full" variant="ghost" disabled={busy} onClick={() => finishStore(
+                () => restoreSubscription(store),
+                'Nenhuma assinatura encontrada nesta conta da loja.'
               )}>
                 Restaurar compra
               </Button>

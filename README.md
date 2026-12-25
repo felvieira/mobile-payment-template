@@ -13,7 +13,7 @@ Abra http://localhost:3002. Para Android, siga a preparação do Firebase, assin
 
 - Web: `/paywall` com Stripe, Mercado Pago e PIX
 - Android: só Google Play
-- iPhone: sem venda, até existir a compra da App Store
+- iPhone: só App Store
 
 ---
 

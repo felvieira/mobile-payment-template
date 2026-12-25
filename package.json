@@ -20,7 +20,7 @@
     "test:pix": "playwright test pix-payment.spec.ts",
     "build:tauri": "node scripts/mobile-config.mjs prepare",
     "tauri:dev": "tauri dev",
-    "tauri:android:init": "npm run build:tauri && tauri android init && node scripts/mobile-config.mjs android",
+    "tauri:android:init": "npm run build:tauri && tauri android init --ci && node scripts/mobile-config.mjs android",
     "tauri:android:dev": "tauri android dev",
     "tauri:android:build": "npm run build:tauri && tauri android build",
     "icons": "node scripts/generate-icons.mjs",
@@ -32,10 +32,11 @@
     "smoke": "node scripts/smoke.mjs",
     "test:integration": "node --test tests/integration/*.test.mjs",
     "typecheck": "prisma generate && tsc --noEmit",
-    "tauri:ios:init": "npm run build:tauri && tauri ios init",
+    "tauri:ios:init": "npm run build:tauri && tauri ios init --ci",
     "tauri:ios:build:sim": "npm run build:tauri && tauri ios build --target aarch64-sim --debug"
   },
   "dependencies": {
+    "@apple/app-store-server-library": "4.0.0",
     "@aws-sdk/client-sesv2": "3.1197.0",
     "@choochmeque/tauri-plugin-google-auth-api": "0.5.1",
     "@choochmeque/tauri-plugin-iap-api": "0.9.1",

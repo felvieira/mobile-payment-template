@@ -1,9 +1,12 @@
 // Precisa de DATABASE_URL apontando para um banco descartável e de `npm run build` antes.
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import crypto from 'node:crypto'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
 import { after, before, test } from 'node:test'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import pg from 'pg'
 import Stripe from 'stripe'
@@ -19,6 +22,31 @@ const DAY = 86400
 const google = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 })
 const db = new pg.Client({ connectionString: process.env.DATABASE_URL })
 const now = () => Math.floor(Date.now() / 1000)
+
+/** Cadeia de certificados com as mesmas extensões que a Apple usa. */
+function appleChain() {
+  const dir = mkdtempSync(join(tmpdir(), 'apple-ca-'))
+  const file = (name) => join(dir, name)
+  const openssl = (...args) => execFileSync('openssl', args, { stdio: 'pipe' })
+  const issue = (name, extensions, issuer) => {
+    openssl('ecparam', '-name', 'prime256v1', '-genkey', '-noout', '-out', file(`${name}.key`))
+    openssl('req', '-new', '-key', file(`${name}.key`), '-subj', `/CN=${name}`, '-out', file(`${name}.csr`))
+    writeFileSync(file(`${name}.ext`), extensions)
+    const signer = issuer
+      ? ['-CA', file(`${issuer}.pem`), '-CAkey', file(`${issuer}.key`), '-set_serial', '2']
+      : ['-signkey', file(`${name}.key`)]
+    openssl('x509', '-req', '-in', file(`${name}.csr`), '-days', '2', '-sha256', '-extfile', file(`${name}.ext`), '-out', file(`${name}.pem`), ...signer)
+    return new crypto.X509Certificate(readFileSync(file(`${name}.pem`))).raw.toString('base64')
+  }
+  const root = issue('Raiz', 'basicConstraints=critical,CA:TRUE')
+  const intermediate = issue('Intermediaria', 'basicConstraints=critical,CA:TRUE\n1.2.840.113635.100.6.2.1=DER:0500', 'Raiz')
+  const leaf = issue('Folha', '1.2.840.113635.100.6.11.1=DER:0500', 'Intermediaria')
+  const key = crypto.createPrivateKey(readFileSync(file('Folha.key')))
+  rmSync(dir, { recursive: true })
+  return { key, root, x5c: [leaf, intermediate, root] }
+}
+const apple = appleChain()
+const appleOther = appleChain()
 
 /** Respostas dos provedores por "MÉTODO host/caminho". Uma função recebe o corpo enviado. */
 const routes = new Map()
@@ -75,6 +103,11 @@ before(async () => {
       ABACATE_PAY_DEV_API_KEY: 'abc_dev',
       ABACATE_PAY_WEBHOOK_SECRET: 'pix-secret',
       RTDN_WEBHOOK_SECRET: 'rtdn',
+      TEST_APPLE_ROOT: apple.root,
+      APP_STORE_ISSUER_ID: 'issuer',
+      APP_STORE_KEY_ID: 'key',
+      APP_STORE_APP_ID: '123',
+      APP_STORE_PRIVATE_KEY: apple.key.export({ type: 'pkcs8', format: 'pem' }).replaceAll('\n', '\\n'),
       GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: JSON.stringify({
         type: 'service_account',
         client_email: 'play@teste.iam.gserviceaccount.com',
@@ -83,8 +116,10 @@ before(async () => {
     },
   })
   for (let i = 0; i < 100; i++) {
-    if (await fetch(`${BASE}/api/health`).then((r) => r.ok, () => false)) return
+    // Sem isto, um app antigo na mesma porta responderia no lugar do novo.
+    if (app.exitCode !== null) throw new Error(`O app não iniciou. A porta ${APP_PORT} está livre?`)
     await new Promise((resolve) => setTimeout(resolve, 200))
+    if (await fetch(`${BASE}/api/health`).then((r) => r.ok, () => false)) return
   }
   throw new Error('O app não subiu')
 })
@@ -415,6 +450,117 @@ test('Google Play fora do ar não corta o acesso de quem pagou', async () => {
   }
   routes.set(`GET ${PLAY}/purchases/subscriptionsv2/tokens/tok3`, { status: 503, json: {} })
   assert.equal((await rtdn('tok3')).status, 500)
+})
+
+function appleSign(payload, chain = apple) {
+  const part = (value) => Buffer.from(JSON.stringify(value)).toString('base64url')
+  const data = `${part({ alg: 'ES256', x5c: chain.x5c })}.${part({ signedDate: Date.now() + 1000, environment: 'Production', ...payload })}`
+  return `${data}.${crypto.sign('SHA256', Buffer.from(data), { key: chain.key, dsaEncoding: 'ieee-p1363' }).toString('base64url')}`
+}
+function appleTransaction(id, extra = {}) {
+  return {
+    transactionId: id, originalTransactionId: id, bundleId: PACKAGE, productId: 'premium_annual', price: 79900, currency: 'BRL',
+    purchaseDate: Date.now(), expiresDate: Date.now() + 365 * DAY * 1000, type: 'Auto-Renewable Subscription', ...extra,
+  }
+}
+function appleStatus(id, status, transaction, renewal = {}) {
+  const reply = {
+    environment: 'Production', bundleId: PACKAGE, appAppleId: 123,
+    data: [{ subscriptionGroupIdentifier: 'g', lastTransactions: [{
+      originalTransactionId: id, status,
+      signedTransactionInfo: appleSign(transaction),
+      signedRenewalInfo: appleSign({ originalTransactionId: id, autoRenewStatus: 1, ...renewal }),
+    }] }],
+  }
+  for (const host of APPLE_HOSTS) {
+    routes.set(`GET ${host}/inApps/v1/subscriptions/${id}`, reply)
+    routes.set(`GET ${host}/inApps/v1/transactions/${id}`, { signedTransactionInfo: appleSign(transaction) })
+  }
+}
+const APPLE_HOSTS = ['api.storekit.itunes.apple.com', 'api.storekit.apple.com']
+const appleNotify = (transaction, chain) =>
+  anonymous('/api/iap/app-store-notifications', {
+    signedPayload: appleSign({
+      notificationType: 'DID_RENEW', notificationUUID: crypto.randomUUID(), version: '2.0',
+      data: { bundleId: PACKAGE, appAppleId: 123, environment: 'Production', signedTransactionInfo: appleSign(transaction) },
+    }, chain),
+  })
+
+test('App Store: compra, dono, tolerância e estorno', async () => {
+  const user = await login('ios@teste.dev')
+  const other = await login('ios2@teste.dev')
+  const { appAccountToken } = (await db.query('SELECT "appAccountToken" FROM "User" WHERE id=$1', [user.id])).rows[0]
+  const transaction = appleTransaction('2001', { appAccountToken })
+  appleStatus('2001', 1, transaction)
+  const buy = (who, signedTransaction) => who.call('/api/iap/validate-app-store', { signedTransaction })
+
+  assert.equal((await buy(user, appleSign(transaction, appleOther))).status, 400)
+  // Ambientes de teste do Xcode não são assinados pela Apple.
+  assert.equal((await buy(user, appleSign({ ...transaction, environment: 'Xcode' }, appleOther))).status, 400)
+  assert.equal((await buy(user, appleSign({ ...transaction, bundleId: 'com.outro.app' }))).status, 400)
+  assert.equal((await buy(other, appleSign(transaction))).status, 409)
+  assert.equal(await user.active(), null)
+
+  assert.equal((await (await buy(user, appleSign(transaction))).json()).status, 'active')
+  assert.equal((await user.active()).planId, 'annual')
+  assert.deepEqual(await ledger('2001'), [{ amount: 7990, refundedAmount: 0, userId: user.id }])
+
+  const late = { ...transaction, expiresDate: Date.now() - 1000 }
+  appleStatus('2001', 4, late, { gracePeriodExpiresDate: Date.now() + 5 * DAY * 1000 })
+  assert.equal((await appleNotify(late, appleOther)).status, 401)
+  assert.equal((await appleNotify(late)).status, 200)
+  assert.ok(await user.active())
+
+  const refunded = { ...transaction, revocationDate: Date.now(), revocationReason: 0 }
+  appleStatus('2001', 5, refunded, { autoRenewStatus: 0 })
+  await appleNotify(refunded)
+  assert.equal(await user.active(), null)
+  assert.equal((await ledger('2001'))[0].refundedAmount, 7990)
+})
+
+test('App Store: a notificação encontra o dono e a conciliação não corta em falha', async () => {
+  const user = await login('ios3@teste.dev')
+  const { appAccountToken } = (await db.query('SELECT "appAccountToken" FROM "User" WHERE id=$1', [user.id])).rows[0]
+  const transaction = appleTransaction('2002', { appAccountToken, productId: 'premium_monthly' })
+  appleStatus('2002', 1, transaction)
+  assert.equal((await appleNotify(transaction)).status, 200)
+  assert.equal((await user.active()).planId, 'monthly')
+  for (const host of APPLE_HOSTS) routes.set(`GET ${host}/inApps/v1/subscriptions/2002`, { status: 500, json: {} })
+  assert.equal((await (await cron('reconcile-app-store')).json()).errored, 1)
+  assert.ok(await user.active())
+  assert.equal((await appleNotify(transaction)).status, 500)
+})
+
+test('Mercado Pago: cobrança do ciclo e estorno entram no livro', async () => {
+  const user = await login('mp3@teste.dev')
+  routes.set('GET api.mercadopago.com/preapproval/PRE3', {
+    id: 'PRE3', status: 'authorized', external_reference: user.id, auto_recurring: { frequency: 1 },
+    next_payment_date: new Date(Date.now() + 30 * DAY * 1000).toISOString(),
+  })
+  const charge = { preapproval_id: 'PRE3', status: 'processed', payment: { id: 901 } }
+  const payment = {
+    id: 901, status: 'rejected', external_reference: user.id, transaction_amount: 9.9, currency_id: 'BRL',
+    date_approved: new Date().toISOString(), transaction_amount_refunded: 0,
+  }
+  routes.set('GET api.mercadopago.com/authorized_payments/801', charge)
+  routes.set('GET api.mercadopago.com/v1/payments/901', payment)
+  await mpWebhook('subscription_authorized_payment', '801')
+  assert.deepEqual(await ledger('901'), [])
+
+  routes.set('GET api.mercadopago.com/v1/payments/901', { ...payment, status: 'approved' })
+  await mpWebhook('subscription_authorized_payment', '801')
+  await mpWebhook('subscription_authorized_payment', '801')
+  assert.deepEqual(await ledger('901'), [{ amount: 990, refundedAmount: 0, userId: user.id }])
+
+  routes.set('GET api.mercadopago.com/v1/payments/901', { ...payment, status: 'approved', transaction_amount_refunded: 4 })
+  await mpWebhook('payment', '901')
+  assert.equal((await ledger('901'))[0].refundedAmount, 400)
+
+  // A conciliação recupera um ciclo cuja notificação não chegou.
+  routes.set('GET api.mercadopago.com/v1/payments/902', { ...payment, id: 902, status: 'refunded', transaction_amount_refunded: 9.9 })
+  routes.set('GET api.mercadopago.com/authorized_payments/search', { results: [charge, { ...charge, payment: { id: 902 } }] })
+  assert.equal((await cron('reconcile-mercadopago')).status, 200)
+  assert.deepEqual(await ledger('902'), [{ amount: 990, refundedAmount: 990, userId: user.id }])
 })
 
 test('conciliação da Stripe recupera webhooks perdidos', async () => {

@@ -7,7 +7,7 @@ import { Order, Product } from '@/generated/prisma/client'
 /**
  * Supported payment providers
  */
-export type PaymentProvider = 'STRIPE' | 'MERCADOPAGO' | 'ABACATEPAY' | 'GOOGLE_PLAY'
+export type PaymentProvider = 'STRIPE' | 'MERCADOPAGO' | 'ABACATEPAY' | 'GOOGLE_PLAY' | 'APP_STORE'
 
 /**
  * Supported payment methods

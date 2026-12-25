@@ -33,6 +33,38 @@ export function TransparentCardForm({
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const cardFormRef = useRef<any>(null)
 
+  async function processPayment(data: {
+    token: string
+    installments: number
+    paymentMethodId: string
+    issuerId?: string
+    customerEmail: string
+    customerTaxId: string
+  }) {
+    setLoading(true)
+    try {
+      const res = await fetch('/api/payments/mercadopago/process-card', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...data, productId, customerName }),
+      })
+      const result = await res.json()
+      if (res.ok) {
+        onSuccess?.({
+          orderId: result.orderId,
+          paymentId: result.paymentId,
+          status: result.status,
+        })
+      } else {
+        onError?.(result.error || 'Pagamento recusado')
+      }
+    } catch {
+      onError?.('Erro de rede')
+    } finally {
+      setLoading(false)
+    }
+  }
+
   useEffect(() => {
     if (!publicKey) return
 
@@ -96,38 +128,6 @@ export function TransparentCardForm({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [publicKey])
-
-  async function processPayment(data: {
-    token: string
-    installments: number
-    paymentMethodId: string
-    issuerId?: string
-    customerEmail: string
-    customerTaxId: string
-  }) {
-    setLoading(true)
-    try {
-      const res = await fetch('/api/payments/mercadopago/process-card', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...data, productId, customerName }),
-      })
-      const result = await res.json()
-      if (res.ok) {
-        onSuccess?.({
-          orderId: result.orderId,
-          paymentId: result.paymentId,
-          status: result.status,
-        })
-      } else {
-        onError?.(result.error || 'Pagamento recusado')
-      }
-    } catch {
-      onError?.('Erro de rede')
-    } finally {
-      setLoading(false)
-    }
-  }
 
   return (
     <form id="mp-transparent-card-form" className="space-y-4">

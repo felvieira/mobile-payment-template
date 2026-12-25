@@ -89,6 +89,11 @@ export const PROVIDER_CONFIG: Record<PaymentProvider, ProviderConfig> = {
     icon: Smartphone,
     color: '#01875F',
   },
+  APP_STORE: {
+    label: 'App Store',
+    icon: Smartphone,
+    color: '#0D96F6',
+  },
 }
 
 /**

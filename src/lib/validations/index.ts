@@ -113,7 +113,7 @@ export const orderStatusSchema = z.enum(['PENDING', 'PAID', 'FAILED', 'REFUNDED'
 export const orderFiltersSchema = z.object({
   status: orderStatusSchema.optional(),
   email: z.string().optional(),
-  provider: z.enum(['STRIPE', 'MERCADOPAGO', 'ABACATEPAY', 'GOOGLE_PLAY']).optional(),
+  provider: z.enum(['STRIPE', 'MERCADOPAGO', 'ABACATEPAY', 'GOOGLE_PLAY', 'APP_STORE']).optional(),
   limit: z.number().min(1).max(100).default(50),
   offset: z.number().min(0).default(0),
 })

@@ -86,6 +86,7 @@ enum PaymentProvider {
   MERCADOPAGO
   ABACATEPAY
   GOOGLE_PLAY
+  APP_STORE
 }
 
 model Subscription {
@@ -135,6 +136,8 @@ model User {
   email       String        @unique
   name        String?
   image       String?
+  /// Vai na compra da App Store, que só aceita UUID.
+  appAccountToken String @unique @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   utmSource   String?       // Origem da instalação Android, gravada uma vez
   utmMedium   String?
   utmCampaign String?
@@ -157,7 +160,7 @@ model DeviceToken {
 model LedgerEntry {
   id             String          @id @default(cuid())
   provider       PaymentProvider
-  externalId     String          // Fatura Stripe, pedido Google Play ou cobrança PIX
+  externalId     String          // Fatura, pedido, transação ou cobrança no provedor
   userId         String?
   amount         Int             // em centavos
   refundedAmount Int             @default(0)

@@ -3,7 +3,7 @@
 // ============================================
 
 import { prisma } from '@/lib/db'
-import { PaymentMethod as PrismaPaymentMethod } from '@/generated/prisma/client'
+import { Prisma, PaymentMethod as PrismaPaymentMethod } from '@/generated/prisma/client'
 import {
   paymentProviderRegistry,
   stripeProvider,
@@ -87,7 +87,7 @@ export class PaymentService {
         status: ORDER_STATUS.PENDING,
         paymentMethod,
         paymentProvider: providerName,
-        metadata: input.metadata as any,
+        metadata: input.metadata as Prisma.InputJsonValue,
       },
     })
 
@@ -126,7 +126,7 @@ export class PaymentService {
           providerTxId: result.pixId || result.preferenceId || 'pending',
           status: ORDER_STATUS.PENDING,
           amount: order.amount,
-          rawResponse: result as any,
+          rawResponse: { ...result },
         },
       })
 
@@ -247,7 +247,7 @@ export class PaymentService {
           providerTxId: result.pixId || result.preferenceId || 'pending',
           status: ORDER_STATUS.PENDING,
           amount: order.amount,
-          rawResponse: result as any,
+          rawResponse: { ...result },
         },
       })
 

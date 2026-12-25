@@ -20,6 +20,7 @@ Cobrança com valor livre (`/quick-checkout`) só funciona por link gerado no ad
 | Mercado Pago | `POST /api/subscriptions/create` com `MERCADOPAGO` | Sim |
 | PIX AbacatePay | `POST /api/subscriptions/pix`, só anual | Não |
 | Google Play | Compra no app, ver [04](04-iap-google-play.md) | Sim |
+| App Store | Compra no app, ver [09](09-iap-app-store.md) | Sim |
 
 Todas exigem sessão e gravam `Subscription` com `planId` igual a `monthly` ou `annual`. `POST /api/subscriptions/cancel` desliga a renovação e mantém o acesso até o fim do período pago.
 
@@ -33,18 +34,21 @@ Todas exigem sessão e gravam `Subscription` com `planId` igual a `monthly` ou `
 | Mercado Pago | `/api/payments/mercadopago/webhook` | Pagamentos, Planos e assinaturas |
 | AbacatePay | `/api/payments/pix/webhook` | `transparent.completed`, `transparent.refunded`, `transparent.lost` |
 | Google Play | `/api/iap/google-play-rtdn?secret=...` | Todos |
+| App Store | `/api/iap/app-store-notifications` | Notificações V2 |
 
 Falha ao processar responde 500 para o provedor tentar de novo.
 
 ## Livro e conciliação
 
-`LedgerEntry` guarda cobranças confirmadas de assinatura e o valor estornado, para Stripe, Google Play e PIX. Assinaturas do Mercado Pago ainda não entram no livro.
+`LedgerEntry` guarda cobranças confirmadas de assinatura e o valor estornado, para todos os provedores.
 
 Agende uma vez por dia, com `Authorization: Bearer $CRON_SECRET`:
 
 ```sh
 curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" https://app.example.com/api/cron/reconcile-stripe
 curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" https://app.example.com/api/cron/reconcile-google-play
+curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" https://app.example.com/api/cron/reconcile-app-store
+curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" https://app.example.com/api/cron/reconcile-mercadopago
 ```
 
 Verifique `errored` na resposta. Se o Google não reconhecer uma compra ainda vigente, a rotina conta erro e mantém o acesso, porque a causa pode ser configuração.

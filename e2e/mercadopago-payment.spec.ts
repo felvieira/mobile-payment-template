@@ -156,7 +156,7 @@ test.describe('Mercado Pago - Fluxo Completo E2E', () => {
 
       // Verificar no banco que o pedido foi pago
       const orders = await getOrdersByEmail(request, TEST_CUSTOMER.email)
-      const mpOrder = orders.find((o: any) => o.paymentProvider === 'MERCADOPAGO')
+      const mpOrder = orders.find((o) => o.paymentProvider === 'MERCADOPAGO')
 
       if (mpOrder) {
         console.log('Pedido encontrado:', mpOrder.id, 'Status:', mpOrder.status)
@@ -217,10 +217,10 @@ test.describe('Mercado Pago - Fluxo via API', () => {
 
     // Verificar pedido criado
     const orders = await getOrdersByEmail(request, TEST_CUSTOMER.email)
-    const mpOrder = orders.find((o: any) => o.id === data.orderId)
+    const mpOrder = orders.find((o) => o.id === data.orderId)
 
     expect(mpOrder).toBeDefined()
-    expect(mpOrder.status).toBe('PENDING')
+    expect(mpOrder?.status).toBe('PENDING')
   })
 })
 

@@ -38,10 +38,10 @@ export function errorResponse(
 /**
  * Wrap an API handler with standard error handling
  */
-export function withErrorHandler<T>(
-  handler: (req: NextRequest, context?: any) => Promise<NextResponse<T>>
+export function withErrorHandler<T, C = unknown>(
+  handler: (req: NextRequest, context: C) => Promise<NextResponse<T>>
 ) {
-  return async (req: NextRequest, context?: any): Promise<NextResponse<T | ApiResponse>> => {
+  return async (req: NextRequest, context: C): Promise<NextResponse<T | ApiResponse>> => {
     try {
       return await handler(req, context)
     } catch (error) {

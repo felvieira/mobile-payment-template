@@ -23,20 +23,11 @@ export default function StorePage() {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    fetchProducts()
+    fetch('/api/products')
+      .then(async (res) => setProducts(await res.json()))
+      .catch((error) => console.error('Erro ao buscar produtos:', error))
+      .finally(() => setLoading(false))
   }, [])
-
-  async function fetchProducts() {
-    try {
-      const res = await fetch('/api/products')
-      const data = await res.json()
-      setProducts(data)
-    } catch (error) {
-      console.error('Erro ao buscar produtos:', error)
-    } finally {
-      setLoading(false)
-    }
-  }
 
   function formatPrice(cents: number, currency: string) {
     return new Intl.NumberFormat('pt-BR', {

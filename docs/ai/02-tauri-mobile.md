@@ -20,13 +20,15 @@ npm run tauri:ios:build:sim
 
 Requer Xcode e CocoaPods. Para aparelho e App Store, defina `APPLE_DEVELOPMENT_TEAM`. Informe `NEXT_PUBLIC_GOOGLE_IOS_CLIENT_ID` antes do `init`, porque o ID vira o esquema de retorno do login.
 
-Fora do iOS por enquanto: compra pela App Store, push e origem da instalação. A App Store costuma recusar apps que só embrulham um site (diretriz 4.2) e exige outra opção de login junto do Google (4.8). Resolva os dois antes de enviar.
+Fora do iOS por enquanto: push e origem da instalação.
+
+Antes de enviar à App Store, resolva no app final: outra opção de login junto do Google (diretriz 4.8), exclusão de conta (5.1.1), links de termos e privacidade na tela de assinatura (3.1.2) e recursos além do site embrulhado (4.2).
 
 ## Plugins
 
 | Plugin | Origem | Uso |
 |---|---|---|
-| `tauri-plugin-iap` | crates.io | Google Play Billing 8 |
+| `tauri-plugin-iap` | crates.io | Google Play Billing 8 e StoreKit 2 |
 | `tauri-plugin-google-auth` | crates.io | Seletor de contas Google |
 | `fcm` | `src-tauri/plugins/fcm` | Token e toque em push, só Android |
 | `install-referrer` | `src-tauri/plugins/install-referrer` | Campanha da instalação, só Android |

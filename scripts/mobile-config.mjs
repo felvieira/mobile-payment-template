@@ -46,7 +46,10 @@ if (action === 'package') {
     'iap:default', 'fcm:default', 'install-referrer:default',
     { identifier: 'opener:allow-open-url', allow: [{ url: 'market://*' }] },
   ]))
-  write('src-tauri/tauri.ios.conf.json', mobile('ios-app', []))
+  write('src-tauri/tauri.ios.conf.json', {
+    ...mobile('ios-app', ['iap:default']),
+    bundle: { iOS: { minimumSystemVersion: '15.0' } },
+  })
 
   // O retorno do login Google no iPhone usa o ID do cliente iOS invertido como esquema.
   const iosClientId = process.env.NEXT_PUBLIC_GOOGLE_IOS_CLIENT_ID

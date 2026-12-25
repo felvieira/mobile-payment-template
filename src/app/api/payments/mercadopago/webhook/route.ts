@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getMPPayment } from '@/lib/mercadopago/payments'
-import { syncMPSubscription } from '@/lib/mercadopago/subscriptions'
+import { getMPCharge, syncMPCharge, syncMPChargeRefund, syncMPSubscription } from '@/lib/mercadopago/subscriptions'
 import { validateMPWebhookSignature } from '@/lib/mercadopago/webhooks'
 import { settleOrder } from '@/lib/orders'
 
@@ -35,8 +35,13 @@ export async function POST(req: NextRequest) {
     const type = req.nextUrl.searchParams.get('type') ?? body?.type
     if (type === 'subscription_preapproval') {
       await syncMPSubscription(dataId)
+    } else if (type === 'subscription_authorized_payment') {
+      const charge = await getMPCharge(dataId)
+      await syncMPSubscription(charge.preapproval_id)
+      await syncMPCharge(charge)
     } else if (type === 'payment') {
       const payment = await getMPPayment(dataId)
+      await syncMPChargeRefund(payment)
       const status = PAYMENT_STATUS[payment.status]
       if (status && payment.external_reference) {
         await settleOrder(payment.external_reference, status, String(payment.id), payment)
