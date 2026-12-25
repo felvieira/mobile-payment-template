@@ -190,3 +190,25 @@ model UsageCounter {
 
   @@id([userId, feature, periodStart])
 }
+
+/// Uso de IA: uma linha por chamada, com custo quando o provedor informa.
+model AiRun {
+  id           String   @id @default(uuid())
+  userId       String?
+  kind         String   // text | embedding | transcription | speech | image | video
+  provider     String
+  model        String
+  status       String   // queued | processing | completed | failed
+  input        Json?    // Só mídia. Conversas não são gravadas
+  pollPath     String?  // Caminho de consulta no provedor
+  outputs      String[] // Chaves no bucket
+  error        String?
+  inputTokens  Int?
+  outputTokens Int?
+  costUsd      Decimal? @db.Decimal(12, 8)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+}

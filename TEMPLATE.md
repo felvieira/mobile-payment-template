@@ -18,6 +18,7 @@ Para novos clones, siga o [guia do starter](docs/starter-kit.md) para Docker, PW
 - **Reconciliation**: daily jobs for Stripe, Mercado Pago, Google Play and App Store plus a ledger of charges and refunds
 - **Notifications**: Tauri local + FCM push on Android
 - **Auth**: Auth.js v5 with Google, redirect on the web and native account picker in the apps
+- **AI gateway**: text, image, video, speech and transcription through one module, with plan quotas, cost records and private storage
 - **CI/CD**: GitHub Actions builds signed APK/AAB and supports an explicit Play internal draft and web deploy
 
 ## Configure a new app
@@ -39,6 +40,8 @@ Follow the [starter guide](docs/starter-kit.md). Set the identity and public HTT
 | App Store | `src/lib/app-store/index.ts` |
 | Webhooks | `src/app/api/payments/*/webhook/`, `src/app/api/iap/google-play-rtdn/` |
 | Daily reconciliation | `src/app/api/cron/` |
+| AI gateway | `src/lib/ai/`, models and quotas in `app.config.ts`, guide in `docs/ai/10-ia.md` |
+| File storage | `src/lib/storage.ts` |
 | Push | `src/lib/notifications/push.ts`, client in `src/components/native-bridge.tsx` |
 | Auth | `src/lib/auth/index.ts`, `src/components/google-sign-in.tsx` |
 | Paywall and status | `src/app/(mobile)/` |

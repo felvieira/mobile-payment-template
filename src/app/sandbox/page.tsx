@@ -17,6 +17,7 @@ interface Config {
   stripe: GatewayStatus
   abacate: GatewayStatus
   googlePlay: GatewayStatus
+  ai: GatewayStatus
 }
 
 const GATEWAYS = [
@@ -55,6 +56,15 @@ const GATEWAYS = [
     dashboardHref: 'https://play.google.com/console',
     modes: ['Validate Purchase', 'RTDN Webhook', 'Reconcile Cron', 'Tauri Plugin'],
     description: 'In-App Purchase para apps Android (Tauri APK). Inclui validator, RTDN via Pub/Sub e cron de reconciliação.',
+  },
+  {
+    key: 'ai',
+    name: 'IA',
+    href: '/sandbox/ai',
+    docsHref: 'https://github.com/felvieira/mobile-payment-template/blob/main/docs/ai/10-ia.md',
+    dashboardHref: 'https://openrouter.ai/activity',
+    modes: ['Texto', 'Imagem', 'Vídeo', 'Voz', 'Transcrição'],
+    description: 'Um módulo para todos os provedores, com cota por plano e custo por chamada. As gerações daqui são reais e cobradas.',
   },
 ]
 

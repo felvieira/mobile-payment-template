@@ -5,7 +5,7 @@ import https from 'node:https'
 import { syncBuiltinESMExports } from 'node:module'
 
 const port = process.env.MOCK_PORT
-const HOSTS = /^(api\.stripe\.com|api\.mercadopago\.com|api\.abacatepay\.com|api\.storekit(-sandbox)?\.(itunes\.)?apple\.com|.*\.googleapis\.com)$/
+const HOSTS = /^(openrouter\.ai|queue\.fal\.run|api\.higgsfield\.ai|api\.magnific\.com|cdn\.teste\.dev|api\.stripe\.com|api\.mercadopago\.com|api\.abacatepay\.com|api\.storekit(-sandbox)?\.(itunes\.)?apple\.com|.*\.googleapis\.com)$/
 
 const realFetch = globalThis.fetch
 globalThis.fetch = (input, init) => {

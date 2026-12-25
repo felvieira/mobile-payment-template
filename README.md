@@ -49,6 +49,10 @@ See [docs/integrations/](./docs/integrations/) for full setup guides per gateway
 - **Docker Ready**: PostgreSQL + App containerizados
 - **NextAuth**: Google OAuth integrado
 
+### IA
+
+Texto, imagem, vídeo, voz e transcrição por um módulo só, com cota por plano, custo registrado e arquivos em bucket privado. Guias em [docs/ai/10-ia.md](docs/ai/10-ia.md) e [docs/ai/11-chaves-ia.md](docs/ai/11-chaves-ia.md).
+
 O mapa de arquivos está em [TEMPLATE.md](TEMPLATE.md) e os guias em [docs/ai](docs/ai/00-overview.md).
 
 ## API Reference

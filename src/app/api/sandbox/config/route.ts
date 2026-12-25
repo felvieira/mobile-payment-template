@@ -32,6 +32,10 @@ export async function GET() {
       ),
       env: process.env.ABACATE_PAY_ENV || 'dev',
     },
+    ai: {
+      configured: !!process.env.OPENROUTER_API_KEY || !!process.env.AI_LOCAL_BASE_URL,
+      env: process.env.OPENROUTER_API_KEY ? 'live' : 'local',
+    },
     googlePlay: {
       configured: !!process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON,
       env: 'tauri-only',

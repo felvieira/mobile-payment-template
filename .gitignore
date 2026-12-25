@@ -82,3 +82,6 @@ test-results/
 
 **/firebase-key.json
 **/gen-lang-client-*.json
+
+# Gerado pelo next dev
+AGENTS.md
