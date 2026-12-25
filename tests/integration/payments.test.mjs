@@ -56,9 +56,17 @@ const mock = http.createServer(async (req, res) => {
   for await (const chunk of req) body += chunk
   const { pathname, searchParams } = new URL(req.url, 'http://mock')
   const key = `${req.method} ${pathname.slice(1)}`
-  calls.push({ key, body, searchParams })
-  let reply = routes.get(key)
+  calls.push({ key, body, searchParams, headers: req.headers })
+  let reply = routes.get(key) ?? (key.startsWith('PUT bucket/') ? {} : undefined)
   if (typeof reply === 'function') reply = reply(body, searchParams)
+  if (reply?.location) {
+    res.writeHead(302, { location: reply.location })
+    return res.end()
+  }
+  if (reply?.raw !== undefined) {
+    res.writeHead(200, { 'content-type': reply.type })
+    return res.end(reply.raw)
+  }
   const { status = 200, json } = Number.isInteger(reply?.status) ? reply : { json: reply }
   if (reply === undefined) console.error('Rota sem resposta falsa:', key)
   res.writeHead(reply === undefined ? 501 : status, { 'content-type': 'application/json' })
@@ -69,7 +77,7 @@ let app
 before(async () => {
   assert.ok(process.env.DATABASE_URL, 'Defina DATABASE_URL')
   await db.connect()
-  await db.query('TRUNCATE "User","Order","Transaction","Product","Subscription","LedgerEntry","RateLimit","IAPReceipt" CASCADE')
+  await db.query('TRUNCATE "User","Order","Transaction","Product","Subscription","LedgerEntry","RateLimit","IAPReceipt","AiRun","UsageCounter" CASCADE')
   await new Promise((resolve) => mock.listen(MOCK_PORT, '127.0.0.1', resolve))
 
   routes.set('GET www.googleapis.com/oauth2/v3/certs', {
@@ -103,6 +111,15 @@ before(async () => {
       ABACATE_PAY_DEV_API_KEY: 'abc_dev',
       ABACATE_PAY_WEBHOOK_SECRET: 'pix-secret',
       RTDN_WEBHOOK_SECRET: 'rtdn',
+      OPENROUTER_API_KEY: 'or-chave',
+      FAL_KEY: 'fal-chave',
+      HIGGSFIELD_API_KEY: 'hf-id:hf-segredo',
+      MAGNIFIC_API_KEY: 'mag-chave',
+      S3_ENDPOINT: `http://127.0.0.1:${MOCK_PORT}`,
+      S3_BUCKET: 'bucket',
+      S3_FORCE_PATH_STYLE: 'true',
+      S3_ACCESS_KEY_ID: 's3',
+      S3_SECRET_ACCESS_KEY: 's3',
       TEST_APPLE_ROOT: apple.root,
       APP_STORE_ISSUER_ID: 'issuer',
       APP_STORE_KEY_ID: 'key',
@@ -125,7 +142,10 @@ before(async () => {
 })
 
 after(async () => {
+  // Sem esperar o processo, o `after()` do Next segue rodando e o Node encerra com promessa pendente.
+  const exited = new Promise((resolve) => app?.once('exit', resolve))
   app?.kill()
+  await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 5000))])
   mock.close()
   await db.end()
 })
@@ -161,7 +181,8 @@ async function login(email, claims) {
       body: body === undefined ? undefined : JSON.stringify(body),
     })
   const session = await call('/api/auth/session').then((r) => r.json())
-  return { call, id: session?.user?.id, active: async () => (await (await call('/api/subscriptions/me')).json()).subscription }
+  const upload = (path, form) => fetch(BASE + path, { method: 'POST', headers: { cookie, 'x-forwarded-for': ip }, body: form })
+  return { call, upload, id: session?.user?.id, active: async () => (await (await call('/api/subscriptions/me')).json()).subscription }
 }
 
 const anonymous = (path, body, method = 'POST') =>
@@ -583,4 +604,169 @@ test('limite de requisições ignora IP inventado pelo cliente', async () => {
   const statuses = []
   for (let i = 0; i < 11; i++) statuses.push((await hit(i)).status)
   assert.deepEqual(statuses, [...Array(10).fill(400), 429])
+})
+
+const OR = 'openrouter.ai/api/v1'
+const usedQuota = async (userId, feature) =>
+  (await db.query('SELECT used FROM "UsageCounter" WHERE "userId"=$1 AND feature=$2', [userId, feature])).rows[0]?.used ?? 0
+const runsOf = async (userId) => (await db.query('SELECT * FROM "AiRun" WHERE "userId"=$1 ORDER BY "createdAt"', [userId])).rows
+const sse = (...events) => ({ type: 'text/event-stream', raw: events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join('') + 'data: [DONE]\n\n' })
+const say = (content) => ({ messages: [{ role: 'user', content }] })
+const callsTo = (key) => calls.filter((call) => call.key === key)
+
+async function finished(user, id) {
+  for (let i = 0; i < 40; i++) {
+    const run = await (await user.call(`/api/ai/runs/${id}`)).json()
+    if (run.status === 'completed' || run.status === 'failed') return run
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  }
+  throw new Error('A geração não terminou')
+}
+
+/** Pedido gravado há minutos e nunca enviado: o cron assume. */
+async function queued(userId, kind, provider, model, input) {
+  const id = crypto.randomUUID()
+  await db.query(
+    `INSERT INTO "AiRun" (id,"userId",kind,provider,model,status,input,"createdAt","updatedAt")
+     VALUES ($1,$2,$3,$4,$5,'queued',$6,now() at time zone 'utc' - interval '5 minutes',now() at time zone 'utc' - interval '5 minutes')`,
+    [id, userId, kind, provider, model, JSON.stringify(input)])
+  return id
+}
+
+test('IA: texto exige login, transmite a resposta e registra o custo', async () => {
+  assert.equal((await anonymous('/api/ai/chat', say('oi'))).status, 401)
+  const user = await login('ia1@teste.dev')
+  assert.equal((await user.call('/api/ai/chat', { messages: [{ role: 'system', content: 'x' }] })).status, 400)
+
+  routes.set(`POST ${OR}/chat/completions`, sse(
+    { choices: [{ delta: { content: 'Olá, ' } }] },
+    { choices: [{ delta: { content: 'ção' } }] },
+    { choices: [], usage: { prompt_tokens: 3, completion_tokens: 2, cost: 0.00002, is_byok: true, cost_details: { upstream_inference_cost: 0.0001 } } },
+  ))
+  assert.equal(await (await user.call('/api/ai/chat', say('oi'))).text(), 'Olá, ção')
+  const [run] = await runsOf(user.id)
+  assert.deepEqual([run.model, run.inputTokens, Number(run.costUsd)], ['openai/gpt-6-luna', 3, 0.00012])
+  assert.equal(await usedQuota(user.id, 'ai_text'), 1)
+})
+
+test('IA: usa o modelo reserva em queda, mas não em pedido recusado', async () => {
+  const user = await login('ia2@teste.dev')
+  const models = []
+  routes.set(`POST ${OR}/chat/completions`, (body) => {
+    models.push(JSON.parse(body).model)
+    return models.length === 1 ? { status: 503, json: {} } : sse({ choices: [{ delta: { content: 'ok' } }] })
+  })
+  assert.equal(await (await user.call('/api/ai/chat', say('oi'))).text(), 'ok')
+  assert.deepEqual(models, ['openai/gpt-6-luna', 'google/gemini-3.8-flash'])
+
+  routes.set(`POST ${OR}/chat/completions`, (body) => {
+    models.push(JSON.parse(body).model)
+    return { status: 400, json: { error: { message: 'segredo interno' } } }
+  })
+  const refused = await user.call('/api/ai/chat', say('oi'))
+  assert.equal(refused.status, 422)
+  assert.ok(!(await refused.text()).includes('segredo interno'))
+  assert.equal(models.length, 3)
+  assert.equal(await usedQuota(user.id, 'ai_text'), 1)
+})
+
+test('IA: imagem vai para o bucket, só o dono vê e a cota do plano vale', async () => {
+  const user = await login('ia3@teste.dev')
+  const other = await login('ia4@teste.dev')
+  routes.set(`POST ${OR}/images/generations`, { data: [{ url: `https://${OR}/images/media/a` }], usage: { cost: 0.018 } })
+  // "localhost" é outro domínio em relação a 127.0.0.1, então a chave não pode seguir.
+  routes.set(`GET ${OR}/images/media/a`, { location: `http://localhost:${MOCK_PORT}/cdn.teste.dev/a.jpg` })
+  routes.set('GET cdn.teste.dev/a.jpg', { type: 'image/jpeg', raw: 'jpg' })
+  const create = () => user.call('/api/ai/runs', { kind: 'image', prompt: 'lago', aspectRatio: '16:9' })
+
+  const created = await create()
+  assert.equal(created.status, 202)
+  const { id } = await created.json()
+  const run = await finished(user, id)
+  assert.match(run.urls[0], new RegExp(`/bucket/ai/${id}/0.jpeg\\?.*X-Amz-Signature`))
+  assert.equal((await other.call(`/api/ai/runs/${id}`)).status, 404)
+  assert.equal(callsTo(`GET ${OR}/images/media/a`)[0].headers.authorization, 'Bearer or-chave')
+  assert.equal(callsTo('GET cdn.teste.dev/a.jpg')[0].headers.authorization, undefined)
+  assert.equal(JSON.parse(callsTo(`POST ${OR}/images/generations`)[0].body).aspect_ratio, '16:9')
+
+  // Falha devolve a cota e não é reenviada.
+  const before = await usedQuota(user.id, 'ai_image')
+  const sent = callsTo(`POST ${OR}/images/generations`).length
+  routes.set(`POST ${OR}/images/generations`, { status: 503, json: {} })
+  assert.equal((await finished(user, (await (await create()).json()).id)).status, 'failed')
+  await cron('reconcile-ai')
+  assert.equal(callsTo(`POST ${OR}/images/generations`).length, sent + 1)
+  assert.equal(await usedQuota(user.id, 'ai_image'), before)
+
+  await db.query('UPDATE "UsageCounter" SET used=3 WHERE "userId"=$1', [user.id])
+  assert.equal((await create()).status, 402)
+  assert.equal((await user.call('/api/ai/runs', { kind: 'video', prompt: 'mar' })).status, 402)
+  assert.equal((await user.call('/api/ai/runs', { kind: 'image', prompt: 'x', imageUrl: 'http://169.254.169.254/' })).status, 400)
+})
+
+test('IA: fal, Higgsfield, Magnific e vídeo da OpenRouter terminam pelo cron', async () => {
+  const user = await login('ia5@teste.dev')
+  const cdn = { type: 'video/mp4', raw: 'mp4' }
+  for (const name of ['fal', 'hf', 'mag']) routes.set(`GET cdn.teste.dev/${name}`, cdn)
+  const ids = {
+    fal: await queued(user.id, 'video', 'fal', 'fal-ai/kling/pro', { prompt: 'a', durationSeconds: 5 }),
+    hf: await queued(user.id, 'video', 'higgsfield', 'higgsfield-ai/soul/v2/standard', { prompt: 'b', aspectRatio: '9:16' }),
+    mag: await queued(user.id, 'image', 'magnific', 'image-to-video/kling-v2-6-pro', { options: { image: 'i' }, statusModel: 'image-to-video/kling-v2-6' }),
+    or: await queued(user.id, 'video', 'openrouter', 'alibaba/wan-3.0', { prompt: 'c', imageUrl: 'https://x.dev/i.png' }),
+    bad: await queued(user.id, 'image', 'magnific', 'mystic', { prompt: 'd', aspectRatio: '1:1' }),
+  }
+  routes.set('POST queue.fal.run/fal-ai/kling/pro', { request_id: 'f1', response_url: 'https://queue.fal.run/fal-ai/kling/requests/f1' })
+  routes.set('GET queue.fal.run/fal-ai/kling/requests/f1/status', { status: 'IN_PROGRESS' })
+  routes.set('POST api.higgsfield.ai/higgsfield-ai/soul/v2/standard', { request_id: 'h1', status: 'queued' })
+  routes.set('GET api.higgsfield.ai/requests/h1/status', { status: 'completed', video: { url: 'https://cdn.teste.dev/hf' } })
+  routes.set('POST api.magnific.com/v1/ai/image-to-video/kling-v2-6-pro', { data: { task_id: 'm1', status: 'CREATED' } })
+  routes.set('GET api.magnific.com/v1/ai/image-to-video/kling-v2-6/m1', { data: { status: 'COMPLETED', generated: ['https://cdn.teste.dev/mag'] } })
+  routes.set(`POST ${OR}/videos`, { id: 'v1', status: 'pending' })
+  routes.set(`GET ${OR}/videos/v1`, { status: 'completed', unsigned_urls: [`https://${OR}/videos/v1/content`], usage: { cost: 0.25 } })
+  routes.set(`GET ${OR}/videos/v1/content`, cdn)
+
+  // Dois crons ao mesmo tempo não podem enviar em dobro.
+  await Promise.all([cron('reconcile-ai'), cron('reconcile-ai')])
+  await cron('reconcile-ai')
+  const status = async (id) => (await db.query('SELECT status FROM "AiRun" WHERE id=$1', [id])).rows[0].status
+  assert.equal(await status(ids.fal), 'processing')
+  routes.set('GET queue.fal.run/fal-ai/kling/requests/f1/status', { status: 'COMPLETED' })
+  routes.set('GET queue.fal.run/fal-ai/kling/requests/f1', { video: { url: 'https://cdn.teste.dev/fal' } })
+  await cron('reconcile-ai')
+
+  for (const name of ['fal', 'hf', 'mag', 'or']) assert.equal(await status(ids[name]), 'completed', name)
+  assert.equal(await status(ids.bad), 'failed')
+  for (const key of ['queue.fal.run/fal-ai/kling/pro', 'api.higgsfield.ai/higgsfield-ai/soul/v2/standard', `${OR}/videos`]) {
+    assert.equal(callsTo(`POST ${key}`).length, 1, key)
+  }
+  assert.equal(callsTo('POST api.higgsfield.ai/higgsfield-ai/soul/v2/standard')[0].headers['idempotency-key'], ids.hf)
+  assert.equal(callsTo('GET cdn.teste.dev/hf')[0].headers.authorization, undefined)
+  assert.equal(callsTo(`GET ${OR}/videos/v1/content`)[0].headers.authorization, 'Bearer or-chave')
+  const paid = (await runsOf(user.id)).find((run) => run.id === ids.or)
+  assert.equal(Number(paid.costUsd), 0.25)
+})
+
+test('IA: envio interrompido vira falha e tarefa inexistente não fica pendente', async () => {
+  const user = await login('ia6@teste.dev')
+  const cut = await queued(user.id, 'image', 'fal', 'fal-ai/x', { prompt: 'a' })
+  const gone = await queued(user.id, 'image', 'higgsfield', 'a/b', { prompt: 'a' })
+  await db.query(`UPDATE "AiRun" SET status='processing', "updatedAt"=now() at time zone 'utc' - interval '20 minutes' WHERE id=$1`, [cut])
+  await db.query(`UPDATE "AiRun" SET status='processing', "pollPath"='/requests/sumiu/status' WHERE id=$1`, [gone])
+  routes.set('GET api.higgsfield.ai/requests/sumiu/status', { status: 404, json: {} })
+  await cron('reconcile-ai')
+  assert.deepEqual((await runsOf(user.id)).map((run) => run.status), ['failed', 'failed'])
+  assert.equal(callsTo('POST queue.fal.run/fal-ai/x').length, 0)
+})
+
+test('IA: transcrição valida o arquivo', async () => {
+  const user = await login('ia7@teste.dev')
+  routes.set(`POST ${OR}/audio/transcriptions`, { text: 'bom dia', usage: { cost: 0.001 } })
+  const send = (type) => {
+    const form = new FormData()
+    form.set('file', new Blob(['som'], { type }), 'a.webm')
+    return user.upload('/api/ai/transcribe', form)
+  }
+  assert.equal((await send('text/html')).status, 400)
+  assert.deepEqual(await (await send('audio/webm')).json(), { text: 'bom dia' })
+  assert.equal(await usedQuota(user.id, 'ai_transcription'), 1)
 })
