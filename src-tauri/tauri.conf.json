@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "identifier": "com.paymenthub.demo",
   "build": {
-    "frontendDist": "../out",
+    "frontendDist": "../mobile-shell",
     "beforeBuildCommand": "npm run build:tauri"
   },
   "app": {

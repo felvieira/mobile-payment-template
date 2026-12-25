@@ -20,7 +20,8 @@ export function validateMPWebhookSignature(
   const hash = parts.find((p) => p.startsWith('v1='))?.split('=')[1]
   if (!ts || !hash) return false
 
-  const manifest = `id:${dataId};request-id:${xRequestId};ts:${ts};`
+  // O Mercado Pago assina o ID em minúsculas.
+  const manifest = `id:${dataId.toLowerCase()};request-id:${xRequestId};ts:${ts};`
   const calculated = crypto
     .createHmac('sha256', secret)
     .update(manifest)

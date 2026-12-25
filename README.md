@@ -1,6 +1,6 @@
 # Payment Hub
 
-Base para SaaS web/PWA e Android com pagamentos, e-mail transacional pelo Amazon SES, PostgreSQL, MinIO e CI. Use o [guia do starter](docs/starter-kit.md) para clonar, gerar ícones e carregar credenciais do Acesso às Chaves.
+Base para SaaS web/PWA, Android e iOS com pagamentos, e-mail transacional pelo Amazon SES, PostgreSQL, MinIO e CI. Use o [guia do starter](docs/starter-kit.md) para clonar, gerar ícones e carregar credenciais do Acesso às Chaves.
 
 ```bash
 npm ci
@@ -11,8 +11,9 @@ Abra http://localhost:3002. Para Android, siga a preparação do Firebase, assin
 
 ## Paywall demo
 
-- Web: http://localhost:3000/paywall — shows Stripe / MercadoPago / PIX buttons
-- Android: shows Google Play IAP button only (Play Store compliance)
+- Web: `/paywall` com Stripe, Mercado Pago e PIX
+- Android: só Google Play
+- iPhone: sem venda, até existir a compra da App Store
 
 ---
 
@@ -33,10 +34,10 @@ Sistema de pagamentos universal com suporte a múltiplos gateways, IAP, notifica
 - PIX QR Code via Abacate Pay
 - Simulação de pagamento em modo dev
 
-### Google Play IAP (Tauri only)
+### Google Play IAP (só Android)
 - Validação de purchase token via Google Play Developer API
 - Webhooks RTDN em tempo real (Pub/Sub)
-- Reconciliação diária via cron (`POST /api/cron/reconcile-google-play`)
+- Reconciliação diária via cron, também para a Stripe
 
 See [docs/integrations/](./docs/integrations/) for full setup guides per gateway.
 
@@ -48,33 +49,7 @@ See [docs/integrations/](./docs/integrations/) for full setup guides per gateway
 - **Docker Ready**: PostgreSQL + App containerizados
 - **NextAuth**: Google OAuth integrado
 
-## Estrutura do Projeto
-
-```
-payment-hub/
-├── prisma/
-│   └── schema.prisma          # Schema do banco
-├── docs/
-│   └── integrations/          # Guias por gateway (MP, Stripe, PIX, IAP)
-├── src/
-│   ├── app/
-│   │   ├── paywall/           # Paywall demo
-│   │   ├── sandbox/           # Sandbox de testes por gateway
-│   │   ├── admin/             # Dashboard admin
-│   │   └── api/
-│   │       ├── payments/
-│   │       │   ├── stripe/        # create, webhook
-│   │       │   ├── mercadopago/   # create, process-card/pix/boleto, webhook
-│   │       │   └── pix/           # create, status, webhook, simulate
-│   │       ├── iap/
-│   │       │   ├── validate-google-play/
-│   │       │   └── google-play-rtdn/
-│   │       └── cron/
-│   │           └── reconcile-google-play/
-│   └── components/            # shadcn/ui + payment components
-├── docker-compose.yml
-└── Dockerfile
-```
+O mapa de arquivos está em [TEMPLATE.md](TEMPLATE.md) e os guias em [docs/ai](docs/ai/00-overview.md).
 
 ## API Reference
 
@@ -112,7 +87,7 @@ GET /api/payments/pix/status?orderId=...
 
 # Google Play IAP — Validar compra
 POST /api/iap/validate-google-play
-{ "productId": "...", "purchaseToken": "...", "autoRenewing": true }
+{ "purchaseToken": "..." }
 ```
 
 ### Webhooks
@@ -132,13 +107,13 @@ docker-compose up -d
 
 ## Tecnologias
 
-- Next.js 15 (App Router)
+- Next.js 16 (App Router)
 - TypeScript
 - Prisma ORM
 - PostgreSQL
 - TailwindCSS
 - shadcn/ui
-- Tauri (Android)
+- Tauri 2 (Android e iOS)
 - Docker
 
 ## Licença

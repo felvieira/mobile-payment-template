@@ -43,8 +43,9 @@ function QuickCheckoutContent() {
   const searchParams = useSearchParams()
 
   // Pre-fill from query params (e.g. /quick-checkout?amount=5000&description=Consultoria)
-  const [amount, setAmount] = useState(searchParams.get('amount') || '')
-  const [description, setDescription] = useState(searchParams.get('description') || '')
+  // Valor e descrição vêm assinados pelo admin; alterar qualquer um invalida o link.
+  const amount = searchParams.get('amount') || ''
+  const description = searchParams.get('description') || ''
   const [customerEmail, setCustomerEmail] = useState(searchParams.get('email') || '')
   const [customerName, setCustomerName] = useState('')
   const [customerPhone, setCustomerPhone] = useState('')
@@ -118,6 +119,7 @@ function QuickCheckoutContent() {
           customerPhone: customerPhone || undefined,
           customerTaxId: customerTaxId || undefined,
           paymentProvider: provider,
+          signature: searchParams.get('sig') || undefined,
         }),
       })
 
@@ -289,7 +291,7 @@ function QuickCheckoutContent() {
                 Pagamento Rapido
               </CardTitle>
               <CardDescription>
-                Informe o valor e descricao para gerar uma cobranca
+                Confira o valor e a descricao da cobranca
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -301,9 +303,7 @@ function QuickCheckoutContent() {
                   step="0.01"
                   min="0.01"
                   value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  placeholder="0,00"
-                  required
+                  readOnly
                 />
               </div>
               <div>
@@ -311,9 +311,7 @@ function QuickCheckoutContent() {
                 <Input
                   id="description"
                   value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Ex: Consultoria, Produto X, Servico Y"
-                  required
+                  readOnly
                 />
               </div>
 

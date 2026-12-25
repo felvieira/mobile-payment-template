@@ -9,7 +9,7 @@ Abacate Pay é uma plataforma brasileira para receber pagamentos via PIX com SDK
 | PIX QR Code | `AbacatePixForm` | `POST /api/payments/pix/create` | Gera QR Code + brCode (copia-cola) |
 | Status polling | — | `GET /api/payments/pix/status?orderId=xxx` | Verifica status (default: poll a cada 3s) |
 | Webhook | — | `POST /api/payments/pix/webhook` | Confirmação assíncrona em tempo real |
-| Simulação (dev) | botão na UI | `POST /api/payments/abacatepay/simulate` | Confirma pagamento instantaneamente em modo dev |
+| Simulação (dev) | botão na UI | `POST /api/payments/pix/simulate` | Confirma pagamento instantaneamente em modo dev |
 
 ## Setup passo a passo
 
@@ -22,6 +22,9 @@ Abacate Pay é uma plataforma brasileira para receber pagamentos via PIX com SDK
 - Para receber em produção precisa cadastro PJ + dados bancários
 
 #### 2. Pegar API Key de DEV
+
+O template usa a API v2. Chaves criadas na v1 respondem `API key version mismatch`; crie outra com as permissões `TRANSPARENT:CREATE` e `TRANSPARENT:READ`.
+
 - No painel, vá em **API & Webhooks** ou **Integrações**
 - Copie a "Chave de Desenvolvimento" (`abc_dev_xxx`)
 
@@ -49,12 +52,13 @@ ABACATE_PAY_PROD_API_KEY=abc_prod_xxx
 - URL: `https://seu-dominio.com/api/payments/pix/webhook`
 - Configure separadamente para **dev** e **prod** se for usar ambos
 - Eventos a subscrever:
-  - `pix.payment.received` (PIX confirmado pelo banco)
-  - `pix.payment.expired` (PIX não foi pago e expirou)
+  - `transparent.completed`
+  - `transparent.refunded`
+  - `transparent.lost`
 
 #### 5. Copiar Webhook Secret
-- Após criar o webhook, copie o **secret de assinatura**
-- Use para validar HMAC SHA-256 nas requisições recebidas
+- Escolha um segredo aleatório com 32 caracteres ou mais e informe o mesmo valor ao criar o webhook
+- O template confere esse segredo e também a assinatura do corpo, feita com a chave pública da AbacatePay
 
 ```env
 ABACATE_PAY_WEBHOOK_SECRET=xxx
@@ -92,7 +96,7 @@ ABACATE_PAY_ENV=prod  # ← cobranças reais
 ```
 ... mesmo fluxo até o passo 4 ...
 5. Click no botão "Simular pagamento" no sandbox
-6. Backend → POST /api/payments/abacatepay/simulate { pixQrCodeId }
+6. Backend → POST /api/payments/pix/simulate { pixId }
 7. Abacate API confirma pagamento instantaneamente
 8. Polling pega status PAID → redirect
 ```

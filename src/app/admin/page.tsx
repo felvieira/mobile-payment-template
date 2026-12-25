@@ -99,7 +99,6 @@ export default function AdminPage() {
   const [gpValidation, setGpValidation] = useState({
     productId: '',
     purchaseToken: '',
-    packageName: '',
   })
   const [gpValidationResult, setGpValidationResult] = useState<Record<string, unknown> | null>(null)
   const [gpValidationLoading, setGpValidationLoading] = useState(false)
@@ -317,14 +316,20 @@ export default function AdminPage() {
     }
   }
 
-  function generateQuickCheckoutLink() {
-    const amountInCents = Math.round(parseFloat(quickPayment.amount) * 100)
-    const params = new URLSearchParams()
-    if (quickPayment.amount) params.set('amount', quickPayment.amount)
-    if (quickPayment.description) params.set('description', quickPayment.description)
-    if (quickPayment.customerEmail) params.set('email', quickPayment.customerEmail)
-    const link = `${window.location.origin}/quick-checkout?${params.toString()}`
-    setQuickPaymentLink(link)
+  async function generateQuickCheckoutLink() {
+    setQuickPaymentResult(null)
+    const res = await fetch('/api/payments/quick/link', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        amount: Math.round(parseFloat(quickPayment.amount) * 100),
+        description: quickPayment.description,
+        email: quickPayment.customerEmail || undefined,
+      }),
+    })
+    const data = await res.json()
+    if (res.ok) setQuickPaymentLink(window.location.origin + data.path)
+    else setQuickPaymentResult(`Erro: ${data.error || 'Falha ao gerar link'}`)
   }
 
   function copyLink() {
@@ -792,16 +797,6 @@ export default function AdminPage() {
               <CardContent>
                 <form onSubmit={handleGpValidation} className="space-y-4">
                   <div>
-                    <Label htmlFor="gp-package">Package Name</Label>
-                    <Input
-                      id="gp-package"
-                      value={gpValidation.packageName}
-                      onChange={(e) => setGpValidation({ ...gpValidation, packageName: e.target.value })}
-                      placeholder="com.example.app"
-                      required
-                    />
-                  </div>
-                  <div>
                     <Label htmlFor="gp-product">Product ID</Label>
                     <Input
                       id="gp-product"
@@ -844,24 +839,6 @@ export default function AdminPage() {
                     Nenhuma validacao realizada ainda. Preencha os campos e clique em &quot;Validar Compra&quot;.
                   </p>
                 )}
-
-                <div className="mt-4 space-y-2">
-                  <h4 className="font-medium text-sm">Configuracao</h4>
-                  <div className="text-xs space-y-1">
-                    <div className="flex justify-between">
-                      <span className="text-gray-500">GOOGLE_PLAY_PACKAGE_NAME</span>
-                      <Badge variant={process.env.NEXT_PUBLIC_GOOGLE_PLAY_CONFIGURED === 'true' ? 'default' : 'secondary'}>
-                        {process.env.NEXT_PUBLIC_GOOGLE_PLAY_CONFIGURED === 'true' ? 'Configurado' : 'Pendente'}
-                      </Badge>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-gray-500">Service Account</span>
-                      <Badge variant={process.env.NEXT_PUBLIC_GOOGLE_PLAY_CONFIGURED === 'true' ? 'default' : 'secondary'}>
-                        {process.env.NEXT_PUBLIC_GOOGLE_PLAY_CONFIGURED === 'true' ? 'Configurado' : 'Pendente'}
-                      </Badge>
-                    </div>
-                  </div>
-                </div>
               </CardContent>
             </Card>
           </div>

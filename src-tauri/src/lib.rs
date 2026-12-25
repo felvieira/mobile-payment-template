@@ -9,6 +9,9 @@ pub fn run() {
     .plugin(tauri_plugin_opener::init())
     .plugin(tauri_plugin_deep_link::init())
     .plugin(tauri_plugin_iap::init())
+    .plugin(tauri_plugin_google_auth::init())
+    .plugin(tauri_plugin_fcm::init())
+    .plugin(tauri_plugin_install_referrer::init())
     .plugin(tauri_plugin_os::init())
     .setup(|app| {
       if cfg!(debug_assertions) {

@@ -8,6 +8,7 @@
 | Transparente Cartão | `TransparentCardForm` | `POST /api/payments/mercadopago/process-card` | ❌ Não |
 | Transparente PIX | `TransparentPixQR` | `POST /api/payments/mercadopago/process-pix` | ❌ Não |
 | Transparente Boleto | `TransparentBoleto` | `POST /api/payments/mercadopago/process-boleto` | ❌ Não |
+| Assinatura | Paywall | `POST /api/subscriptions/create` | ✅ Sim |
 | Bricks Payment | `BricksPayment` | (MP gerencia internamente) | ❌ Não |
 | Bricks Card | `BricksCard` | (MP gerencia internamente) | ❌ Não |
 | Bricks Status | `BricksStatus` | (MP gerencia internamente) | ❌ Não |
@@ -27,7 +28,7 @@
 ### PER-APP (criar para cada novo projeto)
 
 - [ ] **Criar app** no painel: https://www.mercadopago.com.br/developers/panel/app
-- [ ] **Configurar webhook URL**: `https://seu-dominio/api/payments/mercadopago/webhook`
+- [ ] **Configurar webhook URL**: `https://seu-dominio/api/payments/mercadopago/webhook`, com os tópicos **Pagamentos** e **Planos e assinaturas**
 - [ ] **Copiar `MERCADOPAGO_WEBHOOK_SECRET`**: Painel MP → Webhooks → Suas chaves secretas
 - [ ] **Definir `MERCADOPAGO_ENV`**: `qa` para testes, `prod` para produção
 

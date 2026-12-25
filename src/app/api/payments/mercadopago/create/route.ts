@@ -15,7 +15,7 @@ async function handler(request: NextRequest): Promise<NextResponse> {
   const log = logger.payment.withRequest(requestId)
 
   // Rate limiting
-  const rateLimit = checkRateLimit(request, { ...RATE_LIMITS.payment, keyPrefix: 'mercadopago' })
+  const rateLimit = await checkRateLimit(request, { ...RATE_LIMITS.payment, keyPrefix: 'mercadopago' })
   if (!rateLimit.allowed) {
     log.warn('Rate limit exceeded')
     return errorResponse('Taxa de requisições excedida', 429, 'RATE_LIMIT_EXCEEDED')

@@ -2,7 +2,7 @@
 // PAYMENT TYPES
 // ============================================
 
-import { Order, Product } from '@prisma/client'
+import { Order, Product } from '@/generated/prisma/client'
 
 /**
  * Supported payment providers
@@ -71,55 +71,10 @@ export interface PaymentResult {
 }
 
 /**
- * Webhook payload types per provider
- */
-export interface WebhookPayload {
-  provider: PaymentProvider
-  rawBody: string
-  signature?: string
-  headers: Record<string, string>
-}
-
-/**
- * Result of webhook processing
- */
-export interface WebhookResult {
-  success: boolean
-  orderId?: string
-  newStatus?: 'PAID' | 'FAILED' | 'REFUNDED'
-  message?: string
-  error?: string
-}
-
-/**
  * Order with product included (product may be null for quick payments)
  */
 export interface OrderWithProduct extends Order {
   product: Product | null
-}
-
-/**
- * Google Play purchase validation result
- */
-export interface GooglePlayValidationResult {
-  valid: boolean
-  orderId?: string
-  productId: string
-  purchaseToken: string
-  packageName: string
-  expiryTime?: string
-  paymentState?: number
-  acknowledgementState?: number
-  rawResponse?: Record<string, unknown>
-}
-
-/**
- * Payment status check result
- */
-export interface PaymentStatusResult {
-  orderId: string
-  status: 'PENDING' | 'PAID' | 'FAILED' | 'EXPIRED' | 'REFUNDED'
-  paidAt?: Date
 }
 
 /**

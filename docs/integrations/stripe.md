@@ -7,6 +7,7 @@ Stripe é o gateway internacional padrão. Suporta cartão de crédito/débito, 
 | Modo | Componente | Endpoint | Descrição |
 |------|-----------|----------|-----------|
 | Payment Elements | `StripeElementsForm` | `POST /api/payments/stripe/create` | Form embutido com PaymentIntent |
+| Assinatura (Checkout) | Paywall | `POST /api/subscriptions/create` | Página da Stripe |
 | Webhook | — | `POST /api/payments/stripe/webhook` | Confirmação assíncrona |
 
 ## Setup passo a passo
@@ -67,6 +68,8 @@ STRIPE_AI_ANNUAL_PRICE_ID=price_xxx
   - `customer.subscription.created`
   - `customer.subscription.updated`
   - `customer.subscription.deleted`
+  - `invoice.paid`
+  - `charge.refunded`
 
 #### 6. Copiar Webhook Secret
 - Após criar o endpoint, clique nele

@@ -148,15 +148,14 @@ export default function AbacateSandboxPage() {
                         type: 'per-app',
                         copy: 'https://seu-dominio.com/api/payments/pix/webhook',
                         bullets: [
-                          'Eventos: pix.payment.received (PIX recebido)',
-                          'Eventos: pix.payment.expired (PIX expirado)',
+                          'Eventos: transparent.completed, transparent.refunded e transparent.lost',
                           'Modo: separado entre dev e prod (configure os 2 se for usar ambos)',
                         ],
                       },
                       {
                         num: 5,
                         title: 'Copiar Webhook Secret',
-                        desc: 'Após criar o webhook, copie o secret de assinatura. Use para validar HMAC nas notificações.',
+                        desc: 'Informe um segredo aleatório ao criar o webhook e use o mesmo valor no env.',
                         type: 'per-app',
                         copy: 'ABACATE_PAY_WEBHOOK_SECRET=xxx',
                       },
@@ -225,7 +224,7 @@ export default function AbacateSandboxPage() {
                       <li>Client exibe QR Code e inicia polling a cada 3s</li>
                       <li>Polling chama <code>GET /api/payments/pix/status?orderId=xxx</code></li>
                       <li>Webhook <code>/api/payments/pix/webhook</code> atualiza o pedido em tempo real</li>
-                      <li>Em dev: <code>POST /api/payments/abacatepay/simulate</code> confirma instantaneamente</li>
+                      <li>Em dev: <code>POST /api/payments/pix/simulate</code> confirma instantaneamente</li>
                     </ol>
                   </div>
                   <div>

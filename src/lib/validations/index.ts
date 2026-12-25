@@ -58,7 +58,7 @@ export type MercadoPagoPaymentInput = z.infer<typeof mercadoPagoPaymentSchema>
 // ============================================
 
 export const createQuickPaymentSchema = z.object({
-  amount: z.number().positive('Valor deve ser positivo'),
+  amount: z.number().int().positive('Valor deve ser positivo'),
   currency: z.enum(['BRL', 'USD', 'EUR']).default('BRL'),
   description: z.string().min(1, 'Descrição é obrigatória').max(500, 'Descrição muito longa'),
   customerEmail: emailSchema,
@@ -66,6 +66,7 @@ export const createQuickPaymentSchema = z.object({
   customerPhone: z.string().optional(),
   customerTaxId: z.string().optional(),
   paymentProvider: z.enum(['STRIPE', 'MERCADOPAGO', 'ABACATEPAY']),
+  signature: z.string().optional(), // Do link gerado no admin
   metadata: z.record(z.string(), z.unknown()).optional(),
 })
 
@@ -78,7 +79,7 @@ export type CreateQuickPaymentSchemaInput = z.infer<typeof createQuickPaymentSch
 export const googlePlayValidationSchema = z.object({
   productId: z.string().min(1, 'productId é obrigatório'),
   purchaseToken: z.string().min(1, 'purchaseToken é obrigatório'),
-  packageName: z.string().min(1, 'packageName é obrigatório'),
+  isSubscription: z.boolean().default(true),
 })
 
 export type GooglePlayValidationInput = z.infer<typeof googlePlayValidationSchema>
@@ -118,35 +119,6 @@ export const orderFiltersSchema = z.object({
 })
 
 export type OrderFilters = z.infer<typeof orderFiltersSchema>
-
-// ============================================
-// WEBHOOK SCHEMAS
-// ============================================
-
-export const stripeWebhookSchema = z.object({
-  type: z.string(),
-  data: z.object({
-    object: z.record(z.string(), z.unknown()),
-  }),
-})
-
-export const mercadoPagoWebhookSchema = z.object({
-  type: z.string().optional(),
-  action: z.string().optional(),
-  data: z.object({
-    id: z.string().optional(),
-  }).optional(),
-})
-
-export const pixWebhookSchema = z.object({
-  data: z.object({
-    id: z.string(),
-    status: z.string(),
-    externalId: z.string().optional(),
-  }).optional(),
-  status: z.string().optional(),
-  externalId: z.string().optional(),
-})
 
 // ============================================
 // HELPER FUNCTIONS

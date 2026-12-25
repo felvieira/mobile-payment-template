@@ -2,7 +2,7 @@
 // PRODUCT TYPES
 // ============================================
 
-import { Product } from '@prisma/client'
+import { Product } from '@/generated/prisma/client'
 
 /**
  * Product creation input

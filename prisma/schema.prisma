@@ -1,10 +1,10 @@
 generator client {
-  provider = "prisma-client-js"
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
 }
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 
 model Product {
@@ -131,12 +131,52 @@ model IAPReceipt {
 }
 
 model User {
-  id        String   @id @default(cuid())
-  email     String   @unique
-  name      String?
-  image     String?
+  id          String        @id @default(cuid())
+  email       String        @unique
+  name        String?
+  image       String?
+  utmSource   String?       // Origem da instalação Android, gravada uma vez
+  utmMedium   String?
+  utmCampaign String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  devices     DeviceToken[]
+}
+
+model DeviceToken {
+  token     String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+/// Cobranças confirmadas de assinatura e o quanto delas foi estornado.
+model LedgerEntry {
+  id             String          @id @default(cuid())
+  provider       PaymentProvider
+  externalId     String          // Fatura Stripe, pedido Google Play ou cobrança PIX
+  userId         String?
+  amount         Int             // em centavos
+  refundedAmount Int             @default(0)
+  currency       String
+  occurredAt     DateTime
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@unique([provider, externalId])
+  @@index([userId])
+  @@index([occurredAt])
+}
+
+model RateLimit {
+  key     String   @id
+  count   Int
+  resetAt DateTime
+
+  @@index([resetAt])
 }
 
 model UsageCounter {

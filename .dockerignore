@@ -6,7 +6,8 @@ node_modules
 test-results
 playwright-report
 e2e
-setup-apk-iap-guide
+tests
+src/generated
 .env
 .env.local
 
