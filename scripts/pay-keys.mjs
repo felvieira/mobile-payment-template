@@ -161,7 +161,7 @@ export async function checkPaymentKeys(env, { fetch = globalThis.fetch, packageN
   return results.flat()
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { APP_CONFIG } = await import('../app.config.ts')
   const results = await checkPaymentKeys(process.env, { packageName: APP_CONFIG.packageName })
   for (const { text } of results) console.log(text)
