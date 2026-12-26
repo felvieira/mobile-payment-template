@@ -13,6 +13,8 @@ Este diretório contém guias para cada gateway de pagamento suportado pelo temp
 
 ## Checklist para novo projeto
 
+Para criar e conferir as chaves (`npm run pay:keys`), veja [chaves de pagamento](../ai/12-chaves-pagamento.md).
+
 Ao clonar este template e criar um novo app, siga estes passos:
 
 ### 1. Setup base

@@ -11,6 +11,7 @@ Template Next.js 16 + Tauri 2. O site roda em um servidor e os apps Android e iO
 | [09-iap-app-store.md](09-iap-app-store.md) | Compra pela App Store |
 | [10-ia.md](10-ia.md) | Texto, imagem, vídeo, voz e transcrição com IA |
 | [11-chaves-ia.md](11-chaves-ia.md) | Criar e conferir chaves de IA |
+| [12-chaves-pagamento.md](12-chaves-pagamento.md) | Criar e conferir chaves de pagamento |
 | [05-notifications.md](05-notifications.md) | Push e avisos locais |
 | [06-auth.md](06-auth.md) | Login Google na web e no app |
 | [07-database.md](07-database.md) | Modelos e migrações |

@@ -34,6 +34,7 @@
     "typecheck": "prisma generate && tsc --noEmit",
     "tauri:ios:init": "npm run build:tauri && tauri ios init --ci",
     "tauri:ios:build:sim": "npm run build:tauri && tauri ios build --target aarch64-sim --debug",
+    "pay:keys": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/pay-keys.mjs",
     "ai:keys": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/ai-keys.mjs"
   },
   "dependencies": {
