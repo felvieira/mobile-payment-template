@@ -49,6 +49,10 @@ See [docs/integrations/](./docs/integrations/) for full setup guides per gateway
 - **Docker Ready**: PostgreSQL + App containerizados
 - **NextAuth**: Google OAuth integrado
 
+### Chaves de pagamento
+
+`npm run pay:keys` confere Stripe, Mercado Pago, AbacatePay, Google Play e App Store sem criar cobranças. Como criar cada uma: [docs/ai/12-chaves-pagamento.md](docs/ai/12-chaves-pagamento.md).
+
 ### IA
 
 Texto, imagem, vídeo, voz e transcrição por um módulo só, com cota por plano, custo registrado e arquivos em bucket privado. Guias em [docs/ai/10-ia.md](docs/ai/10-ia.md) e [docs/ai/11-chaves-ia.md](docs/ai/11-chaves-ia.md).
